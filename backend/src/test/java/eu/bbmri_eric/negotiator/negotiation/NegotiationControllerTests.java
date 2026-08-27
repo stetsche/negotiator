@@ -1341,14 +1341,22 @@ public class NegotiationControllerTests {
         .andExpect(status().isForbidden());
   }
 
+  /**
+   * Checks the whole response an API client sees for an unknown Event in a Negotiation Lifecycle
+   * URL path, not only its status code: an empty body and no content type.
+   */
   @Test
   @WithMockUser(authorities = "ROLE_ADMIN")
   void sendEvent_InvalidEvent_BadRequest() throws Exception {
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.put(
-                "%s/negotiation-1/lifecycle/NONE_EXISTING_VALUE".formatted(NEGOTIATIONS_URL)))
-        .andExpect(status().isBadRequest());
+    MvcResult result =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.put(
+                    "%s/negotiation-1/lifecycle/NONE_EXISTING_VALUE".formatted(NEGOTIATIONS_URL)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertEquals("", result.getResponse().getContentAsString());
+    assertNull(result.getResponse().getContentType());
   }
 
   @Test
@@ -1393,9 +1401,31 @@ public class NegotiationControllerTests {
     Assertions.assertEquals(numberOfPost + 1, posts.size());
   }
 
+  /**
+   * The same check as {@link #sendEvent_InvalidEvent_BadRequest}, for the Resource Lifecycle path.
+   */
   @Test
   @WithUserDetails("TheBiobanker")
   void sendEvent_InvalidResourceEvent_BadRequest() throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.put(
+                    "%s/negotiation-1/resources/biobank:1:collection:1/lifecycle/NONE_EXISTING_VALUE"
+                        .formatted(NEGOTIATIONS_URL)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertEquals("", result.getResponse().getContentAsString());
+    assertNull(result.getResponse().getContentType());
+  }
+
+  /**
+   * The Resource Lifecycle endpoint refuses an unknown Event before the Required Authority check,
+   * so a caller who is neither the creator nor a representative gets a 400, not a 403.
+   */
+  @Test
+  @WithMockNegotiatorUser(id = 102L)
+  void sendEvent_invalidResourceEventAndNoAuthority_refusesTheEventNotTheCaller() throws Exception {
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
