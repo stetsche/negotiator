@@ -60,7 +60,8 @@ public class NegotiationModelAssembler
               .withRel("Requirement summary %s".formatted(requirement.getId()))
               .withTitle(requirement.getRequiredAccessForm().getName() + " summary"));
     }
-    for (NegotiationEvent event : negotiationLifecycleService.getPossibleEvents(entity.getId())) {
+    for (String name : negotiationLifecycleService.getPossibleEvents(entity.getId())) {
+      NegotiationEvent event = NegotiationEvent.valueOf(name);
       entityModel.add(
           WebMvcLinkBuilder.linkTo(
                   methodOn(NegotiationController.class).sendEvent(entity.getId(), event, null))

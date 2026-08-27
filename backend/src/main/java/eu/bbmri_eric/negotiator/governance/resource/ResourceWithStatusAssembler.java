@@ -144,11 +144,11 @@ public class ResourceWithStatusAssembler
 
   private void addLifecycleLink(@NonNull ResourceWithStatusDTO entity, List<Link> links) {
     try {
-      Set<NegotiationResourceEvent> events =
+      Set<String> events =
           resourceLifecycleService.getPossibleEvents(
               entity.getNegotiationId(), entity.getSourceId());
-      for (NegotiationResourceEvent event : events) {
-        addLifecycleEventLink(entity, event, links);
+      for (String event : events) {
+        addLifecycleEventLink(entity, NegotiationResourceEvent.valueOf(event), links);
       }
     } catch (Exception e) {
       log.error("Could not attach lifecycle links: " + e.getMessage());

@@ -215,7 +215,7 @@ public class NegotiationController {
       @RequestBody(required = false) @Nullable
           NegotiationUpdateLifecycleDTO negotiationUpdateLifecycleDTO) {
     String message = getOptionalComment(negotiationUpdateLifecycleDTO);
-    negotiationLifecycleService.sendEvent(id, event, message);
+    negotiationLifecycleService.sendEvent(id, event.name(), message);
     NegotiationDTO result = negotiationService.findById(id, true);
     return ResponseEntity.ok(result);
   }
@@ -250,7 +250,7 @@ public class NegotiationController {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
 
-    resourceLifecycleService.sendEvent(negotiationId, resourceId, event);
+    resourceLifecycleService.sendEvent(negotiationId, resourceId, event.name());
     NegotiationDTO result = negotiationService.findById(negotiationId, true);
     return ResponseEntity.ok(result);
   }
@@ -264,6 +264,7 @@ public class NegotiationController {
   @GetMapping("/negotiations/{id}/lifecycle")
   List<NegotiationEventMetadataDTO> getPossibleEvents(@Valid @PathVariable String id) {
     return negotiationLifecycleService.getPossibleEvents(id).stream()
+        .map(NegotiationEvent::valueOf)
         .map(
             (event) ->
                 new NegotiationEventMetadataDTO(
@@ -282,9 +283,7 @@ public class NegotiationController {
   @GetMapping("/negotiations/{negotiationId}/resources/{resourceId}/lifecycle")
   List<String> getPossibleEventsForNegotiationResource(
       @Valid @PathVariable String negotiationId, @Valid @PathVariable String resourceId) {
-    return resourceLifecycleService.getPossibleEvents(negotiationId, resourceId).stream()
-        .map((obj) -> Objects.toString(obj, null))
-        .collect(Collectors.toList());
+    return List.copyOf(resourceLifecycleService.getPossibleEvents(negotiationId, resourceId));
   }
 
   @GetMapping(value = "/negotiations/{id}/resources")

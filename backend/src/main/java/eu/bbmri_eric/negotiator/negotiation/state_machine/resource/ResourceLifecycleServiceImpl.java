@@ -60,7 +60,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   }
 
   @Override
-  public Set<NegotiationResourceEvent> getPossibleEvents(String negotiationId, String resourceId)
+  public Set<String> getPossibleEvents(String negotiationId, String resourceId)
       throws EntityNotFoundException {
     NegotiationResourceState currentState;
     try {
@@ -106,9 +106,9 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   }
 
   @Override
-  public NegotiationResourceState sendEvent(
-      String negotiationId, String resourceId, NegotiationResourceEvent negotiationResourceEvent)
+  public String sendEvent(String negotiationId, String resourceId, String event)
       throws WrongRequestException, EntityNotFoundException {
+    NegotiationResourceEvent negotiationResourceEvent = NegotiationResourceEvent.valueOf(event);
     NegotiationResourceState currentState = getCurrentStateForResource(negotiationId, resourceId);
     Transition<String, String> transition =
         stateMachine.getTransitions().stream()
@@ -154,7 +154,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
                 .build(),
             currentState.name())
         .subscribe();
-    return getCurrentStateForResource(negotiationId, resourceId);
+    return getCurrentStateForResource(negotiationId, resourceId).name();
   }
 
   private NegotiationResourceState getCurrentStateForResource(
@@ -165,7 +165,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
         .orElseThrow(() -> new EntityNotFoundException(negotiationId));
   }
 
-  private Set<NegotiationResourceEvent> getPossibleEventsForCurrentStateMachine(
+  private Set<String> getPossibleEventsForCurrentStateMachine(
       String negotiationId, String resourceId, NegotiationResourceState resourceState) {
     Negotiation negotiation = getNegotiation(negotiationId);
     if (!negotiation.getCurrentState().equals(NegotiationState.IN_PROGRESS.name())) {
@@ -177,7 +177,6 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
             transition ->
                 isSecurityRuleMet(transition.getSecurityRule(), negotiationId, resourceId))
         .map(transition -> transition.getTrigger().getEvent())
-        .map(NegotiationResourceEvent::valueOf)
         .collect(Collectors.toSet());
   }
 

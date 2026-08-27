@@ -3,6 +3,7 @@ package eu.bbmri_eric.negotiator.notification.internal;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -44,8 +45,8 @@ public class ResourceStateChangeHandler implements NotificationStrategy<Resource
             BODY.formatted(
                 event.getResourceId(),
                 negotiation.getTitle(),
-                event.getFromState().getLabel(),
-                event.getToState().getLabel()),
+                NegotiationResourceState.valueOf(event.getFromState()).getLabel(),
+                NegotiationResourceState.valueOf(event.getToState()).getLabel()),
             event.getNegotiationId()));
   }
 }

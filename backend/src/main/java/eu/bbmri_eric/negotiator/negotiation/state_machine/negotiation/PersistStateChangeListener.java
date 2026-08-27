@@ -68,18 +68,19 @@ public class PersistStateChangeListener
     publishChangeEvent(state, transition, negotiationId, post);
   }
 
+  /** The {@code valueOf} calls are a check: a name the enums do not know publishes no event. */
   private void publishChangeEvent(
       State<String, String> state,
       Transition<String, String> transition,
       String negotiationId,
       Post post) {
-    NegotiationEvent event;
-    NegotiationState fromState;
-    NegotiationState toState;
+    String event;
+    String fromState;
+    String toState;
     try {
-      event = NegotiationEvent.valueOf(transition.getTrigger().getEvent());
-      fromState = NegotiationState.valueOf(transition.getSource().getId());
-      toState = NegotiationState.valueOf(state.getId());
+      event = NegotiationEvent.valueOf(transition.getTrigger().getEvent()).name();
+      fromState = NegotiationState.valueOf(transition.getSource().getId()).name();
+      toState = NegotiationState.valueOf(state.getId()).name();
     } catch (IllegalArgumentException e) {
       log.error("Error publishing event about Negotiation status change", e);
       return;
