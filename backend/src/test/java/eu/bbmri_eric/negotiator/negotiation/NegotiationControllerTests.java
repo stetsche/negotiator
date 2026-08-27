@@ -1,6 +1,7 @@
 package eu.bbmri_eric.negotiator.negotiation;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -180,6 +181,40 @@ public class NegotiationControllerTests {
     mockMvc
         .perform(MockMvcRequestBuilders.get("/v3/negotiations?sortOrder=UNK"))
         .andExpect(status().isBadRequest());
+  }
+
+  /**
+   * The status filter refuses a name no State carries with a 400. An unvalidated list of names
+   * would return an empty page instead, which reads as "no such Negotiations" rather than "no such
+   * status".
+   */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForAdministrator_whenUnknownStatus_badRequest() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/negotiations?status=NOT_A_STATE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status", is(400)))
+        .andExpect(jsonPath("$.title", is("Wrong request parameters")))
+        .andExpect(jsonPath("$.detail", startsWith("{status=")));
+  }
+
+  /** The same refusal on the per-user listing, which binds the same filter object. */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForUser_whenUnknownStatus_badRequest() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/users/101/negotiations?status=NOT_A_STATE"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /** The status filter accepts a known State name. */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForAdministrator_whenKnownStatus_ok() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/negotiations?status=IN_PROGRESS"))
+        .andExpect(status().isOk());
   }
 
   /** It tests that using an unknown param it returns 400 Bad Request */
