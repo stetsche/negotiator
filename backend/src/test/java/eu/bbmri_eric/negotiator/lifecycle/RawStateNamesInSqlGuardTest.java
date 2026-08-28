@@ -70,7 +70,8 @@ class RawStateNamesInSqlGuardTest {
     QUOTED,
     /**
      * Bare: an unquoted JPQL word, which Hibernate resolves against the type of the attribute it is
-     * compared to.
+     * compared to. No query uses it, and {@link
+     * RawStateNamesInSqlGuardTest#noQuerySpellsANameBare()} reports one that does.
      */
     BARE
   }
@@ -207,10 +208,10 @@ class RawStateNamesInSqlGuardTest {
               NEGOTIATION_REPOSITORY,
               "countAllNotDraftForNetwork",
               "DRAFT",
-              Spelling.BARE,
-              "JPQL, excluding drafts from the network's total. Hibernate resolves the bare word to"
-                  + " the enum constant of the attribute it is compared to, so of the fourteen only this"
-                  + " one breaks at startup instead of silently."));
+              Spelling.QUOTED,
+              "JPQL, excluding drafts from the network's total. The attribute it is compared to is a"
+                  + " String, so the name must be quoted, and it fails as silently as the other"
+                  + " thirteen."));
 
   private static final Set<String> LIFECYCLE_NAMES =
       Stream.of(
@@ -267,6 +268,33 @@ class RawStateNamesInSqlGuardTest {
           Record holds, or a KPI no production path reaches."""
               .formatted(pinned.coordinates()));
     }
+  }
+
+  @Test
+  @DisplayName("no query spells a State name as a bare word")
+  void noQuerySpellsANameBare() {
+    List<Coordinates> bare =
+        scanProductionQueries().stream()
+            .filter(found -> found.spelling() == Spelling.BARE)
+            .toList();
+
+    assertTrue(
+        bare.isEmpty(),
+        """
+        A query spells a State or Event name as a bare word: %s
+
+        No compared attribute is enum-typed, so a bare name has nothing to resolve against.
+        A JPQL @Query then fails at startup, and any other query fails when it runs.
+
+        Quote the name if the comparison is meant to be against a literal, or bind it as a
+        parameter from a Well-known name holder if it is meant to be visible to the compiler."""
+            .formatted(bare));
+
+    assertFalse(
+        PINNED_NAMES.stream().anyMatch(pinned -> pinned.coordinates().spelling() == Spelling.BARE),
+        """
+        A pinned name is recorded as BARE while the scan finds none, so the record and the tree
+        disagree about the one distinction this guard draws between them.""");
   }
 
   @Test
@@ -407,7 +435,7 @@ class RawStateNamesInSqlGuardTest {
    * Every State or Event name spelled inside query text anywhere in the production tree.
    *
    * <p>String literals joined by {@code +} are read as one query, because {@code
-   * NegotiationRepository} builds two queries that way and the chunk holding {@code != DRAFT} has
+   * NegotiationRepository} builds two queries that way and the chunk holding {@code != 'DRAFT'} has
    * no {@code SELECT} of its own.
    */
   private static List<Coordinates> scanProductionQueries() {

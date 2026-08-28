@@ -38,6 +38,15 @@ public class NegotiationResourceLifecycleRecord extends AuditEntity
   @Enumerated(EnumType.STRING)
   private NegotiationResourceState changedTo;
 
+  /** Converts the State name to the enum this row still stores. Null stays null. */
+  public static NegotiationResourceLifecycleRecord forStateNamed(
+      Resource resource, String stateName) {
+    return NegotiationResourceLifecycleRecord.builder()
+        .resource(resource)
+        .changedTo(stateName == null ? null : NegotiationResourceState.valueOf(stateName))
+        .build();
+  }
+
   @Override
   public String getTriggeredBy() {
     return getCreatedBy().getName();
