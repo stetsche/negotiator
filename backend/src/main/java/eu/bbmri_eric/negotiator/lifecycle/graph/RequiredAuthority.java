@@ -1,15 +1,14 @@
-package eu.bbmri_eric.negotiator.lifecycle.definition;
+package eu.bbmri_eric.negotiator.lifecycle.graph;
 
 /**
- * Who may fire a Transition. Deliberately a field of the Transition rather than a Guard: asking
- * <em>who is firing</em> and asking <em>whether the move is currently legal</em> fail differently,
- * so they must not be expressible as the same kind of row.
+ * Who may fire a Transition. It is a field of the Transition and not a Guard, because a wrong
+ * caller and a move the domain forbids fail in different categories.
  *
  * <p>A Transition carries a set of these, and a caller holding any one value may fire it. An empty
  * set admits any person. A set holding {@code SYSTEM} holds nothing else, so a System Event is one
  * whose set is {@code {SYSTEM}}.
  */
-enum RequiredAuthority {
+public enum RequiredAuthority {
 
   /** The caller holds the admin authority. */
   IS_ADMIN,
