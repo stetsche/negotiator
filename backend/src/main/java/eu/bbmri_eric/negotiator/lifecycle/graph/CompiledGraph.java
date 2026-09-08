@@ -7,9 +7,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 
 /**
  * One Definition Version as an indexed, immutable graph of States, Events and Transitions, with no
@@ -22,10 +25,10 @@ import java.util.Set;
  * <p>Every lookup that takes a State throws for a State this version does not declare. See {@link
  * #requireDeclaredState}.
  *
- * <p>Construct one through {@link #builder(long)}. The builder holds every invariant, so a graph
- * that exists is a graph that is well formed however it was assembled — by compiling rows, by a
- * test, or one day by whatever reads a definition file.
+ * <p>Build one through {@link #builder(long)}. The builder enforces every invariant, so a graph
+ * built from rows and one built in a test meet the same rules.
  */
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CompiledGraph {
 
   private final long definitionVersionId;
@@ -35,23 +38,6 @@ public final class CompiledGraph {
   private final Set<String> terminalStates;
   private final Map<SourceAndEvent, CompiledTransition> bySourceAndEvent;
   private final Map<String, List<CompiledTransition>> bySource;
-
-  private CompiledGraph(
-      long definitionVersionId,
-      String initialState,
-      Set<String> states,
-      Set<String> events,
-      Set<String> terminalStates,
-      Map<SourceAndEvent, CompiledTransition> bySourceAndEvent,
-      Map<String, List<CompiledTransition>> bySource) {
-    this.definitionVersionId = definitionVersionId;
-    this.initialState = initialState;
-    this.states = states;
-    this.events = events;
-    this.terminalStates = terminalStates;
-    this.bySourceAndEvent = bySourceAndEvent;
-    this.bySource = bySource;
-  }
 
   public static Builder builder(long definitionVersionId) {
     return new Builder(definitionVersionId);
@@ -68,9 +54,8 @@ public final class CompiledGraph {
   }
 
   /**
-   * Whether this version declares the named State at all. A Lifecycle whose current State is not
-   * declared here is running against the wrong graph, which the Definition Version Pin is what
-   * prevents.
+   * Whether this version declares the named State. A Lifecycle in an undeclared State is running
+   * against the wrong graph.
    */
   public boolean declaresState(String state) {
     return states.contains(state);
@@ -82,57 +67,66 @@ public final class CompiledGraph {
   }
 
   /**
-   * Whether this version declares the named Event at all.
+   * Throws for a State this version does not declare. Every lookup that takes a State calls this
+   * first.
    *
-   * <p>This is the difference between an Override Event and a typo, and both v1 graphs have the
-   * former: their Event universes are wider than their Transitions, and the three Events carrying
-   * no Transition — {@code START}, {@code RETURN_FOR_RESUBMISSION}, {@code OVERRIDE} — are
-   * deliberate names rather than leftovers. Without this the evaluator could only ever say "nothing
-   * happens here", and a caller could not tell a real Event that leads nowhere from this State from
-   * a name the deployment has never heard of.
+   * <p>An undeclared current State means a broken Definition Version Pin. Answering "no Transition"
+   * instead would make the broken pin look like a terminal State.
+   *
+   * <p>It is public because the Transition Evaluator must check the State before the Event.
+   *
+   * @throws InvalidGraphException naming the State, this Definition Version and the States it
+   *     declares
+   */
+  public void requireDeclaredState(String state) {
+    if (!declaresState(state)) {
+      throw new InvalidGraphException(
+          "Definition Version %d declares no State named '%s'. Its States are %s."
+              .formatted(definitionVersionId, state, states));
+    }
+  }
+
+  /**
+   * Whether this version declares the named Event. This tells an Override Event, which has no
+   * Transition, apart from a misspelled Event name.
    */
   public boolean declaresEvent(String event) {
     return events.contains(event);
   }
 
-  /** Every Event this version declares, including those carrying no Transition. */
-  public Set<String> events() {
-    return events;
-  }
-
   /**
    * Whether the named State is one this version calls finished.
    *
-   * @throws IllegalArgumentException if this version does not declare the State. Answering {@code
-   *     false} for a State the graph has never heard of would be the more forgiving choice and the
-   *     wrong one: a terminal-aggregation Guard that quietly reads an unknown State as "still
-   *     running" leaves a Negotiation in progress for ever.
+   * @throws InvalidGraphException if this version does not declare the State. Answering {@code
+   *     false} would let an unknown State keep a Negotiation in progress for ever.
    */
   public boolean isTerminal(String state) {
-    if (!states.contains(state)) {
-      throw new IllegalArgumentException(
-          "Definition Version %d declares no State named '%s'. Its States are %s."
-              .formatted(definitionVersionId, state, states));
-    }
+    requireDeclaredState(state);
     return terminalStates.contains(state);
   }
 
   /**
-   * The one Transition leaving {@code fromState} for {@code event}, if there is one. At most one
-   * can exist: {@code uq_transition_definition_source_event} says so in the schema, and ADR 0007
-   * models a branch as two distinct Events rather than as two edges for one, so a graph is
-   * deterministic before any Guard is consulted.
+   * The one Transition leaving {@code fromState} for {@code event}, if there is one. The schema
+   * allows at most one, and a branch uses two distinct Events, so the graph picks a Transition
+   * before any Guard runs.
+   *
+   * <p>Empty means no such Transition leaves that State. It never means the State was unknown.
+   *
+   * @throws InvalidGraphException if this version does not declare {@code fromState}
    */
   public Optional<CompiledTransition> transition(String fromState, String event) {
+    requireDeclaredState(fromState);
     return Optional.ofNullable(bySourceAndEvent.get(new SourceAndEvent(fromState, event)));
   }
 
   /**
-   * Every Transition leaving {@code fromState}, in no promised order. This is the candidate set a
-   * Possible Events listing evaluates one by one; an empty list is the ordinary answer for a
-   * terminal State, and for a Legacy State no work can be in.
+   * Every Transition leaving {@code fromState}, in no promised order. The list is empty for a
+   * terminal State and for a Legacy State.
+   *
+   * @throws InvalidGraphException if this version does not declare {@code fromState}
    */
   public List<CompiledTransition> transitionsFrom(String fromState) {
+    requireDeclaredState(fromState);
     return bySource.getOrDefault(fromState, List.of());
   }
 
@@ -145,11 +139,16 @@ public final class CompiledGraph {
   private record SourceAndEvent(String fromState, String event) {}
 
   /**
-   * Assembles a {@link CompiledGraph} and refuses to produce a malformed one. Every check lives
-   * here rather than in the compiler that reads the rows, so that a graph built by a test or by a
-   * seed is held to the same rules as one built from the database — the alternative puts the rules
-   * where only one of three construction paths passes through them.
+   * Assembles a {@link CompiledGraph} and refuses a malformed one. The checks live here rather than
+   * in the compiler that reads rows, so a graph built in a test meets the same rules.
+   *
+   * <p>Marking a State initial or terminal also declares it, and adding a Transition declares its
+   * Event.
+   *
+   * <p>Every refusal is an {@link InvalidGraphException}, so a caller can catch a corrupt
+   * definition and nothing else.
    */
+  @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
   public static final class Builder {
 
     private final long definitionVersionId;
@@ -159,13 +158,9 @@ public final class CompiledGraph {
     private final Set<String> terminalStates = new LinkedHashSet<>();
     private final List<CompiledTransition> transitions = new ArrayList<>();
 
-    private Builder(long definitionVersionId) {
-      this.definitionVersionId = definitionVersionId;
-    }
-
     /** Declares an ordinary State. Declaring one twice is harmless. */
-    public Builder state(String name) {
-      states.add(Objects.requireNonNull(name, "name"));
+    public Builder state(@NonNull String name) {
+      states.add(name);
       return this;
     }
 
@@ -190,21 +185,15 @@ public final class CompiledGraph {
      * Declares an Event that carries no Transition, such as an Override Event. {@link #transition}
      * declares every other Event.
      */
-    public Builder eventWithoutTransition(String name) {
-      events.add(Objects.requireNonNull(name, "name"));
+    public Builder eventWithoutTransition(@NonNull String name) {
+      events.add(name);
       return this;
     }
 
-    public Builder transition(CompiledTransition transition) {
-      Objects.requireNonNull(transition, "transition");
+    public Builder transition(@NonNull CompiledTransition transition) {
       transitions.add(transition);
       events.add(transition.event());
       return this;
-    }
-
-    public Builder transition(
-        String fromState, String event, String toState, Set<RequiredAuthority> requiredAuthority) {
-      return transition(new CompiledTransition(fromState, event, toState, requiredAuthority));
     }
 
     public CompiledGraph build() {
@@ -227,7 +216,7 @@ public final class CompiledGraph {
      */
     private void requireExactlyOneInitialState() {
       if (initialStates.size() != 1) {
-        throw new IllegalStateException(
+        throw new InvalidGraphException(
             "Definition Version %d must declare exactly one initial State, found %d: %s"
                 .formatted(definitionVersionId, initialStates.size(), initialStates));
       }
@@ -251,7 +240,7 @@ public final class CompiledGraph {
         }
       }
       if (!undeclared.isEmpty()) {
-        throw new IllegalStateException(
+        throw new InvalidGraphException(
             "Definition Version %d has Transitions naming undeclared States %s. Its States are %s."
                 .formatted(definitionVersionId, undeclared, states));
       }
@@ -263,7 +252,7 @@ public final class CompiledGraph {
         SourceAndEvent key = new SourceAndEvent(transition.fromState(), transition.event());
         CompiledTransition existing = index.putIfAbsent(key, transition);
         if (existing != null) {
-          throw new IllegalStateException(
+          throw new InvalidGraphException(
               ("Definition Version %d has two Transitions for State '%s' and Event '%s', to '%s' "
                       + "and to '%s'. Which one fires would depend on load order, so a graph that "
                       + "could ask a Guard to pick is refused rather than resolved.")
