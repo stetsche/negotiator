@@ -117,7 +117,7 @@ public record EvaluationContext(
    *
    * <p>Two Resources of one Negotiation may run different Definition Versions, so only the version
    * pinned to a Resource can say whether its State is terminal. The caller resolves these graphs
-   * before evaluation, so the Transition Evaluator loads nothing.
+   * through the cache before evaluation, so the Transition Evaluator loads nothing.
    */
   public record SiblingResource(
       long resourceId, @NonNull String currentState, @NonNull CompiledGraph graph) {
