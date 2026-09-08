@@ -32,7 +32,7 @@ class StrictWiringConfigurationTest {
     return new GuardRegistry(lenientMapper(), List.of(guards));
   }
 
-  /** No production Guard takes params, so this uses a stand-in. */
+  /** A stand-in with an int property, so a misspelling cannot be mistaken for a missing list. */
   @Test
   @DisplayName("an unknown field in a Guard's configuration is refused under a lenient mapper")
   void bind_whenAFieldMatchesNoPropertyOfAGuardsDeclaredType_isRefusedUnderALenientMapper() {

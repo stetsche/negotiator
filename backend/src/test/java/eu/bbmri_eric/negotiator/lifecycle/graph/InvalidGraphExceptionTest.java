@@ -23,9 +23,8 @@ class InvalidGraphExceptionTest {
   }
 
   /**
-   * The Guard catalogue wraps Jackson's {@code JsonProcessingException} when a Wiring row's
-   * configuration does not read into the declared type. Only the cause says which field and
-   * character failed.
+   * The registries wrap Jackson's {@code JsonProcessingException} when a Wiring row's configuration
+   * does not read into the declared type. Only the cause says which field and character failed.
    */
   @Test
   @DisplayName("the wrapping constructor keeps the cause, which is where the parse detail lives")

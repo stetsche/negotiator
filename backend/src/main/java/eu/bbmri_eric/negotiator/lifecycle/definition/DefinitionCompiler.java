@@ -1,5 +1,7 @@
 package eu.bbmri_eric.negotiator.lifecycle.definition;
 
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionCatalogue;
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardCatalogue;
@@ -10,6 +12,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Definition Compilation: turns the rows of one Definition Version into a Compiled Graph.
@@ -22,19 +26,18 @@ import java.util.Map;
  * <p>It does not load rows. It takes {@link DefinitionVersionRows}, so tests can compile without a
  * database. It ignores the Definition Scope, because the Transition Evaluator never needs it.
  */
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class DefinitionCompiler {
 
   private final GuardCatalogue guardCatalogue;
-
-  DefinitionCompiler(GuardCatalogue guardCatalogue) {
-    this.guardCatalogue = guardCatalogue;
-  }
+  private final ActionCatalogue actionCatalogue;
 
   CompiledGraph compile(DefinitionVersionRows rows) {
     requireRowsBelongToTheVersion(rows);
 
     List<GuardStep> definitionWideChain = bindChain(definitionWideWirings(rows));
     Map<Transition, List<GuardStep>> perTransition = bindPerTransitionChains(rows);
+    Map<Transition, List<ActionStep>> actionChains = bindActionChains(rows);
 
     CompiledGraph.Builder graph = CompiledGraph.builder(rows.definition().getId());
     for (State state : rows.states()) {
@@ -56,9 +59,27 @@ class DefinitionCompiler {
               transition.getEvent().getName(),
               transition.getToState().getName(),
               transition.getRequiredAuthority(),
-              effectiveChain(definitionWideChain, perTransition.get(transition))));
+              effectiveChain(definitionWideChain, perTransition.get(transition)),
+              actionChains.getOrDefault(transition, List.of())));
     }
     return graph.build();
+  }
+
+  private Map<Transition, List<ActionStep>> bindActionChains(DefinitionVersionRows rows) {
+    Map<Transition, List<ActionWiring>> grouped = new HashMap<>();
+    for (ActionWiring wiring : rows.actionWirings()) {
+      grouped.computeIfAbsent(wiring.getTransition(), t -> new ArrayList<>()).add(wiring);
+    }
+    Map<Transition, List<ActionStep>> bound = new HashMap<>();
+    grouped.forEach(
+        (transition, wirings) ->
+            bound.put(
+                transition,
+                wirings.stream()
+                    .sorted(Comparator.comparing(ActionWiring::getSortOrder))
+                    .map(wiring -> actionCatalogue.bind(wiring.getTypeKey(), wiring.getParams()))
+                    .toList()));
+    return bound;
   }
 
   /**
@@ -138,6 +159,12 @@ class DefinitionCompiler {
     for (GuardWiring wiring : rows.guardWirings()) {
       if (wiring.getLifecycleDefinition() != version) {
         foreign.add("GuardWiring " + wiring.getTypeKey());
+      }
+    }
+    // ActionWiring has no definition reference of its own, so it is checked through its Transition.
+    for (ActionWiring wiring : rows.actionWirings()) {
+      if (wiring.getTransition().getLifecycleDefinition() != version) {
+        foreign.add("ActionWiring " + wiring.getTypeKey());
       }
     }
     if (!foreign.isEmpty()) {

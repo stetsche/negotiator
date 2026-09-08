@@ -18,18 +18,22 @@ import lombok.NonNull;
  * @param guards the effective Guard chain in run order, with definition-level Wiring ahead of this
  *     Transition's own, each group in {@code sort_order}. The Transition Evaluator runs one loop
  *     and never sees the two Guard scopes.
+ * @param actions the Action chain in {@code sort_order}. Actions are wired only per Transition.
+ *     Event Firing runs them after a permitted move.
  */
 public record CompiledTransition(
     @NonNull String fromState,
     @NonNull String event,
     @NonNull String toState,
     @NonNull Set<RequiredAuthority> requiredAuthority,
-    List<GuardStep> guards) {
+    List<GuardStep> guards,
+    List<ActionStep> actions) {
 
   public CompiledTransition {
     requiredAuthority = Set.copyOf(requiredAuthority);
     requireWellFormed(fromState, event, toState, requiredAuthority);
     guards = List.copyOf(guards);
+    actions = List.copyOf(actions);
   }
 
   private static void requireWellFormed(

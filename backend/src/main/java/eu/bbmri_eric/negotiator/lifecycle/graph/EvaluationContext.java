@@ -24,7 +24,7 @@ public record EvaluationContext(
     siblingResources = List.copyOf(siblingResources);
   }
 
-  /** A Negotiation's own Lifecycle, with the Resources a Guard may ask about. */
+  /** A Negotiation's own Lifecycle, with the Resources that {@code TERMINAL_AGGREGATION} reads. */
   public static EvaluationContext forNegotiation(
       Caller caller, Subject subject, List<SiblingResource> resources) {
     return new EvaluationContext(caller, subject, null, resources);
