@@ -8,11 +8,18 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;
 
 /**
  * Reads a Wiring row's {@code params} into the strategy's declared params type, for {@link
- * GuardRegistry}.
+ * GuardRegistry} and {@link ActionRegistry}.
  *
- * <p>The reader enables {@code FAIL_ON_UNKNOWN_PROPERTIES} itself, because Spring Boot disables it
- * on the injected {@link ObjectMapper}. Without it a misspelled field would silently bind the
- * type's default.
+ * <p>Every param the type declares must be in the row and must not be {@code null}. Otherwise a
+ * missing param would silently bind the type's default. An optional param is an {@code Optional},
+ * written as {@code null} when unused; leaving it out is refused.
+ *
+ * <p>Adding a param to an existing Guard or Action therefore needs a migration of the stored rows
+ * or a new type key, because older Definition Versions stay in use.
+ *
+ * <p>The reader sets these rules itself rather than on the injected {@link ObjectMapper}, which the
+ * whole application shares. It also enables {@code FAIL_ON_UNKNOWN_PROPERTIES}, because Spring Boot
+ * disables it on that mapper and a field matching no param would silently be ignored.
  *
  * <p>It throws {@link InvalidGraphException} for configuration it cannot read. That happens when
  * the graph is compiled, before any Guard runs.
@@ -35,9 +42,20 @@ final class WiringConfigurationReader {
     return new WiringConfigurationReader("Guard", objectMapper);
   }
 
+  static WiringConfigurationReader forActions(ObjectMapper objectMapper) {
+    return new WiringConfigurationReader("Action", objectMapper);
+  }
+
   private WiringConfigurationReader(String strategyNoun, ObjectMapper objectMapper) {
     this.strategyNoun = strategyNoun;
-    this.reader = objectMapper.reader().with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    this.reader =
+        objectMapper
+            .reader()
+            .with(
+                DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+                DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES,
+                DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
+                DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
   }
 
   /**
@@ -45,7 +63,7 @@ final class WiringConfigurationReader {
    *
    * @throws InvalidGraphException if the row carries configuration for a strategy that takes none,
    *     carries none for a strategy that needs some, or carries a blob that does not fit the
-   *     declared type, including an unrecognised field
+   *     declared type, including an unrecognised field and a missing or null param
    */
   <P> P read(String typeKey, Class<P> paramsType, String paramsJson) {
     if (paramsType == NoParams.class) {

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
 
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
@@ -72,10 +74,11 @@ class TransitionEvaluatorTest {
         .build();
   }
 
-  /** A Transition with no Guards. */
+  /** A Transition with no Guards and no Actions. */
   private static CompiledTransition unguarded(
       String fromState, String event, String toState, Set<RequiredAuthority> requiredAuthority) {
-    return new CompiledTransition(fromState, event, toState, requiredAuthority, List.of());
+    return new CompiledTransition(
+        fromState, event, toState, requiredAuthority, List.of(), List.of());
   }
 
   private static EvaluationContext contextFor(Caller caller) {
@@ -470,7 +473,12 @@ class TransitionEvaluatorTest {
             .state("MOVED")
             .transition(
                 new CompiledTransition(
-                    "OPEN", "GO", "MOVED", Set.of(), List.of(alwaysFailing("ALWAYS_NO"))))
+                    "OPEN",
+                    "GO",
+                    "MOVED",
+                    Set.of(),
+                    List.of(alwaysFailing("ALWAYS_NO")),
+                    List.of()))
             .build();
 
     EvaluationOutcome outcome = evaluator.evaluate(guarded, "GO", contextFor(stranger()));
@@ -496,7 +504,8 @@ class TransitionEvaluatorTest {
                     "GO",
                     "MOVED",
                     Set.of(),
-                    List.of(alwaysFailing("TERMINAL_AGGREGATION"))))
+                    List.of(alwaysFailing("TERMINAL_AGGREGATION")),
+                    List.of()))
             .build();
 
     EvaluationOutcome outcome = evaluator.evaluate(guarded, "GO", contextFor(stranger()));
@@ -528,12 +537,100 @@ class TransitionEvaluatorTest {
                     List.of(
                         recording("FIRST", ran, GuardVerdict.pass()),
                         recording("SECOND", ran, GuardVerdict.fail("NOPE", Map.of())),
-                        recording("THIRD", ran, GuardVerdict.pass()))))
+                        recording("THIRD", ran, GuardVerdict.pass())),
+                    List.of()))
             .build();
 
     evaluator.evaluate(guarded, "GO", contextFor(stranger()));
 
     assertThat(ran).containsExactly("FIRST", "SECOND");
+  }
+
+  // --- the Action chain, reported and not run --------------------------------------------------
+
+  /**
+   * A permitted outcome is a decision, not a commit. The services around the evaluator commit the
+   * move and run its Actions, so the outcome carries the chain in run order and the evaluator runs
+   * none of it. Otherwise, evaluating twenty Events to build a Possible Events listing would run
+   * twenty Action chains.
+   */
+  @Test
+  @DisplayName("a permitted outcome reports its ordered Action chain and runs none of it")
+  void evaluate_whenPermitted_reportsTheOrderedActionChainAndRunsNoneOfIt() {
+    List<String> ran = new ArrayList<>();
+    CompiledGraph withActions =
+        CompiledGraph.builder(1L)
+            .initialState("OPEN")
+            .state("MOVED")
+            .transition(
+                new CompiledTransition(
+                    "OPEN",
+                    "GO",
+                    "MOVED",
+                    Set.of(),
+                    List.of(),
+                    List.of(
+                        recordingAction("FIRST", ran),
+                        recordingAction("SECOND", ran),
+                        recordingAction("THIRD", ran))))
+            .build();
+
+    EvaluationOutcome outcome = evaluator.evaluate(withActions, "GO", contextFor(stranger()));
+
+    assertThat(outcome)
+        .asInstanceOf(type(EvaluationOutcome.Permitted.class))
+        .satisfies(
+            permitted ->
+                assertThat(permitted.actions())
+                    .extracting(ActionStep::typeKey)
+                    .containsExactly("FIRST", "SECOND", "THIRD"));
+    assertThat(ran).isEmpty();
+  }
+
+  @Test
+  @DisplayName("listing the Possible Events runs no Action either")
+  void possibleEvents_runsNoAction() {
+    List<String> ran = new ArrayList<>();
+    CompiledGraph withActions =
+        CompiledGraph.builder(1L)
+            .initialState("OPEN")
+            .state("MOVED")
+            .state("ALSO_MOVED")
+            .transition(
+                new CompiledTransition(
+                    "OPEN",
+                    "GO",
+                    "MOVED",
+                    Set.of(),
+                    List.of(),
+                    List.of(recordingAction("ON_GO", ran))))
+            .transition(
+                new CompiledTransition(
+                    "OPEN",
+                    "ALSO_GO",
+                    "ALSO_MOVED",
+                    Set.of(),
+                    List.of(),
+                    List.of(recordingAction("ON_ALSO_GO", ran))))
+            .build();
+
+    assertThat(evaluator.possibleEvents(withActions, contextFor(stranger())))
+        .containsExactlyInAnyOrder("GO", "ALSO_GO");
+    assertThat(ran).isEmpty();
+  }
+
+  private static ActionStep recordingAction(String typeKey, List<String> ran) {
+    return new ActionStep() {
+      @Override
+      public String typeKey() {
+        return typeKey;
+      }
+
+      @Override
+      public void run(ActionContext context) {
+        ran.add(typeKey);
+      }
+    };
   }
 
   private static GuardStep alwaysFailing(String typeKey) {

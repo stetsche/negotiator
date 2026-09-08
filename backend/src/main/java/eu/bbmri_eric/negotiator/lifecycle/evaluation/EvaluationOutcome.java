@@ -1,7 +1,9 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
+import java.util.List;
 import java.util.Map;
 import lombok.NonNull;
 
@@ -16,8 +18,19 @@ public sealed interface EvaluationOutcome {
 
   boolean permitted();
 
-  /** The move is legal now. {@code transition} names the target State. */
+  /**
+   * The move is legal now. {@code transition} names the target State and carries the ordered
+   * Actions the committing service runs afterwards.
+   *
+   * <p>The evaluator reports the Actions and does not run them, so listing Possible Events can call
+   * the same function without running anything.
+   */
   record Permitted(@NonNull CompiledTransition transition) implements EvaluationOutcome {
+
+    /** The Actions to run once the new State is written, in order. */
+    public List<ActionStep> actions() {
+      return transition.actions();
+    }
 
     @Override
     public boolean permitted() {

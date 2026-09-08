@@ -52,10 +52,11 @@ class CompiledGraphTest {
         .build();
   }
 
-  /** A Transition with no Guards. */
+  /** A Transition with no Guards and no Actions. */
   private static CompiledTransition unguarded(
       String fromState, String event, String toState, Set<RequiredAuthority> requiredAuthority) {
-    return new CompiledTransition(fromState, event, toState, requiredAuthority, List.of());
+    return new CompiledTransition(
+        fromState, event, toState, requiredAuthority, List.of(), List.of());
   }
 
   @Test

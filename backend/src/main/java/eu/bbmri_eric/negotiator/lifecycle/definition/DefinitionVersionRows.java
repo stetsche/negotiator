@@ -13,12 +13,14 @@ record DefinitionVersionRows(
     List<State> states,
     List<Event> events,
     List<Transition> transitions,
-    List<GuardWiring> guardWirings) {
+    List<GuardWiring> guardWirings,
+    List<ActionWiring> actionWirings) {
 
   DefinitionVersionRows {
     states = List.copyOf(states);
     events = List.copyOf(events);
     transitions = List.copyOf(transitions);
     guardWirings = List.copyOf(guardWirings);
+    actionWirings = List.copyOf(actionWirings);
   }
 }
