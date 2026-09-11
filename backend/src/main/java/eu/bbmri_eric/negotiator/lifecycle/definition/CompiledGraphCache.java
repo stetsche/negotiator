@@ -28,6 +28,9 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>It does not cache a failed production, so a Definition Version fixed after a bad compile is
  * served without a restart. {@link InvalidGraphException} passes through unwrapped.
+ *
+ * <p>Callers outside the package use {@link LifecycleDefinitions#graphFor}, which already holds the
+ * producer.
  */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class CompiledGraphCache {

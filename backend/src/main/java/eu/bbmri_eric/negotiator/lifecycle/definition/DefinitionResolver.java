@@ -17,9 +17,12 @@ package eu.bbmri_eric.negotiator.lifecycle.definition;
  */
 interface DefinitionResolver {
 
-  /** The active version of the sole Negotiation-scope Definition Family. */
+  /**
+   * Answers {@link LifecycleDefinitions#resolveForNegotiation()}, whose javadoc states the
+   * contract.
+   */
   long resolveForNegotiation();
 
-  /** The active version of the Global Default Family. */
+  /** Answers {@link LifecycleDefinitions#resolveForResource()}, on the same terms. */
   long resolveForResource();
 }

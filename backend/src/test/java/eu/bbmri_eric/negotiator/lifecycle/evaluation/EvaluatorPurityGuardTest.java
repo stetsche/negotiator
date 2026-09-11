@@ -139,7 +139,11 @@ class EvaluatorPurityGuardTest {
 
             They meet at GuardCatalogue and ActionCatalogue, which the evaluation package implements
             and the definition package calls. An import in this direction is a cycle, and it would
-            also put the definition entities within the evaluator's reach."""));
+            also put the definition entities within the evaluator's reach.
+
+            The definition package reads its tables through LifecycleDefinitions, which returns a
+            CompiledGraph. Code here that needs a graph should receive one. Code that needs rows
+            belongs in another package."""));
   }
 
   /**

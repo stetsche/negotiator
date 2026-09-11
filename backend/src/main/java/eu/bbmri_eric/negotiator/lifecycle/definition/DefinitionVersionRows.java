@@ -7,6 +7,10 @@ import java.util.List;
  *
  * <p>It keeps loading and compiling as separate steps, so compilation can be tested without a
  * database.
+ *
+ * <p>All rows must come from one persistence context. The compiler compares owning versions by
+ * reference and groups Wiring by {@link Transition} instance, so it refuses rows gathered across
+ * several. {@link DefinitionVersionLoader} uses one transaction for this.
  */
 record DefinitionVersionRows(
     LifecycleDefinition definition,
