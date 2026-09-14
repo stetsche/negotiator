@@ -152,8 +152,10 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenEveryResourceIsInATerminalState_passes() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "RESOURCE_MADE_AVAILABLE", generousFlow()));
+            new SiblingResource.Started(
+                "biobank:1:collection:1", "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started(
+                "biobank:1:collection:2", "RESOURCE_MADE_AVAILABLE", generousFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE).passed()).isTrue();
   }
@@ -163,8 +165,9 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenOneResourceIsStillRunning_refusesAndNamesIt() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "SUBMITTED", strictFlow()));
+            new SiblingResource.Started(
+                "biobank:1:collection:1", "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started("biobank:1:collection:2", "SUBMITTED", strictFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
         .satisfies(
@@ -172,7 +175,7 @@ class LifecycleStrategiesTest {
               assertThat(verdict.passed()).isFalse();
               assertThat(verdict.reasonCode()).isEqualTo("RESOURCES_STILL_RUNNING");
               assertThat(verdict.details())
-                  .containsEntry("unfinishedResourceIds", List.of(2L))
+                  .containsEntry("unfinishedResourceIds", List.of("biobank:1:collection:2"))
                   .containsEntry("unfinishedCount", 1)
                   .containsEntry("resourceCount", 2);
             });
@@ -187,9 +190,11 @@ class LifecycleStrategiesTest {
       "terminal aggregation asks each Resource's own pinned version whether it is finished")
   void terminalAggregation_asksEachResourcesOwnPinnedVersion() {
     SiblingResource underStrict =
-        new SiblingResource(1L, "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
+        new SiblingResource.Started(
+            "biobank:1:collection:1", "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
     SiblingResource underGenerous =
-        new SiblingResource(2L, "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
+        new SiblingResource.Started(
+            "biobank:1:collection:2", "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
 
     assertThat(underStrict.isFinished()).isFalse();
     assertThat(underGenerous.isFinished()).isTrue();
@@ -198,6 +203,24 @@ class LifecycleStrategiesTest {
         .isTrue();
     assertThat(terminalAggregation.check(negotiationOver(underStrict), NoParams.INSTANCE).passed())
         .isFalse();
+  }
+
+  @Test
+  @DisplayName("terminal aggregation refuses while a Resource has not started, and names it")
+  void terminalAggregation_whenAResourceHasNotStarted_refusesAndNamesIt() {
+    EvaluationContext context =
+        negotiationOver(
+            new SiblingResource.Started(
+                "biobank:1:collection:1", "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Unstarted("biobank:1:collection:2"));
+
+    assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
+        .satisfies(
+            verdict -> {
+              assertThat(verdict.passed()).isFalse();
+              assertThat(verdict.details())
+                  .containsEntry("unfinishedResourceIds", List.of("biobank:1:collection:2"));
+            });
   }
 
   @Test
