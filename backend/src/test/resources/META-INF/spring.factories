@@ -1,0 +1,2 @@
+org.springframework.context.ApplicationListener=\
+eu.bbmri_eric.negotiator.config.ModelMapperCacheReset
