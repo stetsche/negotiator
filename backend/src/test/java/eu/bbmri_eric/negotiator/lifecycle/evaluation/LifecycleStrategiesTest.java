@@ -25,8 +25,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The two Guards and the post visibility Action, each tested through its own {@code check} or
- * {@code run} rather than through the evaluator. {@link TransitionEvaluatorTest} covers how they
- * compose.
+ * {@code run} rather than through the evaluator. The Spawn Action is only checked for registration
+ * here. {@link TransitionEvaluatorTest} covers how they compose.
  *
  * <p>The two Guards need no test double, because they read nothing beyond the context. The parent's
  * State and the siblings' graphs are on the context, so the evaluator needs no repository.
@@ -303,6 +303,18 @@ class LifecycleStrategiesTest {
         .isInstanceOf(InvalidGraphException.class)
         .hasMessageContaining("SET_POST_VISIBILITY")
         .hasMessageContaining(SetPostVisibilityAction.class.getName());
+  }
+
+  // --- SPAWN_RESOURCE_LIFECYCLES ---------------------------------------------------------------
+
+  @Test
+  @DisplayName("spawn is registered, so a Wiring row can name it")
+  void spawnResourceLifecycles_isRegisteredSoAWiringRowCanNameIt() {
+    ActionRegistry registry =
+        new ActionRegistry(new ObjectMapper(), List.of(SpawnActions.startingNothing()));
+
+    assertThat(registry.bind("SPAWN_RESOURCE_LIFECYCLES", null).typeKey())
+        .isEqualTo("SPAWN_RESOURCE_LIFECYCLES");
   }
 
   private static final class RecordingPostVisibility implements PostVisibility {
