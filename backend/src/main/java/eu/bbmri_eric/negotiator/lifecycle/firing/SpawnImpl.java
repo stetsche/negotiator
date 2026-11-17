@@ -50,7 +50,7 @@ class SpawnImpl implements Spawn {
           .filter(Objects::nonNull)
           .forEach(contacted::add);
     }
-    return new Started(started, contacted);
+    return new Started(started.size(), contacted);
   }
 
   /**

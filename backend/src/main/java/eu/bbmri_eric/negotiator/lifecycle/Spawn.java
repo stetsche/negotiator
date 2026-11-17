@@ -36,18 +36,17 @@ public interface Spawn {
   /**
    * What one run started.
    *
-   * @param resources the source ids of the Resources this run gave a State
+   * @param resourceCount how many Resources this run gave a State
    * @param contactedRepresentatives the person ids of the representatives of those Resources
    */
-  record Started(Set<String> resources, Set<Long> contactedRepresentatives) {
+  record Started(int resourceCount, Set<Long> contactedRepresentatives) {
 
     public Started {
-      resources = Set.copyOf(resources);
       contactedRepresentatives = Set.copyOf(contactedRepresentatives);
     }
 
     public boolean isEmpty() {
-      return resources.isEmpty();
+      return resourceCount == 0;
     }
   }
 }

@@ -11,6 +11,6 @@ final class SpawnActions {
   /** A Spawn Action whose Spawn starts nothing. */
   static SpawnResourceLifecyclesAction startingNothing() {
     return new SpawnResourceLifecyclesAction(
-        negotiationId -> new Spawn.Started(Set.of(), Set.of()), event -> {});
+        negotiationId -> new Spawn.Started(0, Set.of()), event -> {});
   }
 }

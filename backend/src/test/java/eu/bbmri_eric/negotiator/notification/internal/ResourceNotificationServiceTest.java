@@ -67,7 +67,7 @@ class ResourceNotificationServiceTest {
   void startResourceLifecyclesAndNotify_WhenInProgress_NotifiesTheRepresentativesSpawnContacted() {
     negotiationIn("IN_PROGRESS");
     when(spawn.startResourceLifecycles(NEGOTIATION_ID))
-        .thenReturn(new Spawn.Started(Set.of("resource-1", "resource-2"), Set.of(1L, 2L)));
+        .thenReturn(new Spawn.Started(2, Set.of(1L, 2L)));
 
     service.startResourceLifecyclesAndNotify(NEGOTIATION_ID);
 
@@ -87,8 +87,7 @@ class ResourceNotificationServiceTest {
   @Test
   void startResourceLifecyclesAndNotify_WhenSpawnContactedNobody_DoesNotCreateNotifications() {
     negotiationIn("IN_PROGRESS");
-    when(spawn.startResourceLifecycles(NEGOTIATION_ID))
-        .thenReturn(new Spawn.Started(Set.of("resource-1"), Set.of()));
+    when(spawn.startResourceLifecycles(NEGOTIATION_ID)).thenReturn(new Spawn.Started(1, Set.of()));
 
     service.startResourceLifecyclesAndNotify(NEGOTIATION_ID);
 
