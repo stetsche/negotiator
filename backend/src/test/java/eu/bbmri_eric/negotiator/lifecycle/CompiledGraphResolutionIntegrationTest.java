@@ -3,6 +3,7 @@ package eu.bbmri_eric.negotiator.lifecycle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import eu.bbmri_eric.negotiator.lifecycle.definition.DefinitionResolutionException;
 import eu.bbmri_eric.negotiator.lifecycle.definition.LifecycleDefinitions;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
@@ -177,11 +178,13 @@ class CompiledGraphResolutionIntegrationTest {
 
   /**
    * The answer is the row id that becomes the Definition Version Pin. Each family also gets an
-   * inactive version, because picking the active one is what the two finders have to do.
+   * inactive version, so the two finders must pick the active one. The test retires the seed first,
+   * because only one Global Default may be active.
    */
   @Test
   @DisplayName("both Definition Scopes resolve, and answer the active version's row id")
   void resolution_answersBothScopesFromOutsideThePackage() {
+    rows.retireTheSeed();
     rows.writeVersion(NEGOTIATION_FAMILY, "NEGOTIATION", 1, false, false);
     long activeNegotiation = rows.writeVersion(NEGOTIATION_FAMILY, "NEGOTIATION", 2, true, false);
     rows.writeVersion(RESOURCE_FAMILY, "RESOURCE", 1, false, true);
@@ -189,6 +192,39 @@ class CompiledGraphResolutionIntegrationTest {
 
     assertThat(definitions.resolveForNegotiation()).isEqualTo(activeNegotiation);
     assertThat(definitions.resolveForResource()).isEqualTo(activeResource);
+  }
+
+  /**
+   * A database the migrations alone produced resolves both Definition Scopes to version 1 of the
+   * seeded families, so new work has a definition to pin before anyone authors one.
+   */
+  @Test
+  @DisplayName("with only the migrations run, both scopes resolve to the seeded v1")
+  void resolution_withOnlyTheMigrationsRun_answersTheSeededV1() {
+    assertThat(definitions.resolveForNegotiation()).isEqualTo(seededV1Of("default-negotiation"));
+    assertThat(definitions.resolveForResource()).isEqualTo(seededV1Of("default-resource"));
+  }
+
+  /**
+   * The exception is public so a caller can tell a missing definition apart from any other runtime
+   * failure.
+   */
+  @Test
+  @DisplayName("with no active version, resolution is refused by name")
+  void resolution_whenNoVersionIsActive_isRefused() {
+    rows.retireTheSeed();
+
+    assertThatThrownBy(() -> definitions.resolveForNegotiation())
+        .isInstanceOf(DefinitionResolutionException.class);
+    assertThatThrownBy(() -> definitions.resolveForResource())
+        .isInstanceOf(DefinitionResolutionException.class);
+  }
+
+  private long seededV1Of(String familyKey) {
+    return jdbc.queryForObject(
+        "SELECT id FROM lifecycle_definition WHERE family_key = ? AND version = 1",
+        Long.class,
+        familyKey);
   }
 
   private static List<String> chainOf(CompiledGraph graph, String fromState, String event) {
