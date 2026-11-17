@@ -36,15 +36,8 @@ public class NegotiationResourceLink {
   private Long lifecycleDefinitionId;
 
   public NegotiationResourceLink(Negotiation negotiation, Resource resource, String currentState) {
-    this(negotiation, resource, currentState, null);
-  }
-
-  /** A link whose Resource Lifecycle has already resolved its Definition Version. */
-  public NegotiationResourceLink(
-      Negotiation negotiation, Resource resource, String currentState, Long lifecycleDefinitionId) {
     this.id = new NegotiationResourceLinkId(negotiation, resource);
     this.currentState = currentState;
-    this.lifecycleDefinitionId = lifecycleDefinitionId;
   }
 
   /**
