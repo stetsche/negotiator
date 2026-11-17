@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.TransitionEvaluator;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
@@ -31,6 +32,7 @@ class EventFiringImpl implements EventFiring {
   private final TransitionEvaluator evaluator;
   private final NegotiationRepository negotiations;
   private final ApplicationEventPublisher publisher;
+  private final LifecycleReferences lifecycleReferences;
 
   /**
    * One transaction covers the read, the judgement and the commit. The commit writes through the
@@ -68,6 +70,9 @@ class EventFiringImpl implements EventFiring {
    * the State and its Lifecycle Record in one call. A Resource arriving at {@code SUBMITTED} gets
    * no Record.
    *
+   * <p>The Lifecycle Record references the State reached in the Definition Version the Lifecycle is
+   * pinned to, the version this move was judged against.
+   *
    * <p>The Negotiation and subject come from the assembled move, so the row written is the row the
    * Evaluation Pipeline judged.
    */
@@ -80,9 +85,10 @@ class EventFiringImpl implements EventFiring {
 
     switch (lifecycle) {
       case LifecycleRef.ResourceLifecycle resource ->
-          negotiation.setStateForResource(resource.resourceId(), transition.toState());
+          negotiation.setStateForResource(
+              resource.resourceId(), transition.toState(), lifecycleReferences);
       case LifecycleRef.NegotiationLifecycle ignored ->
-          negotiation.setCurrentState(transition.toState());
+          negotiation.setCurrentState(transition.toState(), lifecycleReferences);
     }
     negotiations.save(negotiation);
 

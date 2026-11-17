@@ -14,9 +14,6 @@ import java.util.Set;
  * <p>Starting a Lifecycle writes the State and its Lifecycle Record, but publishes no {@code
  * ResourceStateChangeEvent}, because it is not a move between States. The caller decides whom to
  * tell.
- *
- * <p>A Negotiation with no pin of its own comes from before pinning. Spawn starts its Resources and
- * leaves them without a pin.
  */
 public interface Spawn {
 

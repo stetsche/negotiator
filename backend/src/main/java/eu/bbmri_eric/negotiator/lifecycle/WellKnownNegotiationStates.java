@@ -8,9 +8,10 @@ package eu.bbmri_eric.negotiator.lifecycle;
  * need no constant.
  *
  * <p>A name earns a constant here only when some behaviour depends on it existing: the visibility
- * rule that hides {@code DRAFT}, the {@code IN_PROGRESS} State that starts Spawn, and the
- * notifications a requester receives. Do not add the other Negotiation States to make the set look
- * complete. A full list would restate the Definition Version in Java and drift from it.
+ * rule that hides {@code DRAFT}, the {@code IN_PROGRESS} State that starts Spawn, the running
+ * States in which a new Resource link is pinned at once, and the notifications a requester
+ * receives. Do not add the other Negotiation States to make the set look complete. A full list
+ * would restate the Definition Version in Java and drift from it.
  *
  * <p>What a State means, such as its label or whether it is terminal, is a lookup against the
  * Definition Version, not a constant.
@@ -39,6 +40,12 @@ public final class WellKnownNegotiationStates {
    * notifies their representatives.
    */
   public static final String IN_PROGRESS = "IN_PROGRESS";
+
+  /**
+   * A running Negotiation on hold. A Resource linked while the Negotiation is in this State or
+   * {@code IN_PROGRESS} gets its Definition Version Pin when it is linked.
+   */
+  public static final String PAUSED = "PAUSED";
 
   /** A Negotiation refused at review. Notifies the requester. */
   public static final String DECLINED = "DECLINED";

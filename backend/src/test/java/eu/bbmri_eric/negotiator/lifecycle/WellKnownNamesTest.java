@@ -52,7 +52,8 @@ class WellKnownNamesTest {
 
   /** The Negotiation States some behaviour depends on. */
   private static final Set<String> EXPECTED_NEGOTIATION_STATES =
-      new LinkedHashSet<>(List.of("DRAFT", "SUBMITTED", "IN_PROGRESS", "DECLINED", "ABANDONED"));
+      new LinkedHashSet<>(
+          List.of("DRAFT", "SUBMITTED", "IN_PROGRESS", "PAUSED", "DECLINED", "ABANDONED"));
 
   /**
    * The two Resource States Spawn writes, and {@code SUBMITTED}, the default of a request. Unlike
