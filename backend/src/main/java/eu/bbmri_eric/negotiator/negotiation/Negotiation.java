@@ -161,6 +161,14 @@ public class Negotiation extends AuditEntity {
     }
   }
 
+  /**
+   * Whether this Negotiation carries both a Definition Version Pin and a State, so that its System
+   * Events can be judged.
+   */
+  public boolean hasStartedLifecycle() {
+    return lifecycleDefinitionId != null && currentState != null;
+  }
+
   public void setCurrentState(String stateName) {
     this.currentState = stateName;
     this.lifecycleHistory.add(NegotiationLifecycleRecord.forStateNamed(currentState));
