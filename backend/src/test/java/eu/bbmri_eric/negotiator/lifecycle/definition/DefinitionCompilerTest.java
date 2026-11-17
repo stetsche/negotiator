@@ -85,7 +85,7 @@ class DefinitionCompilerTest {
       transition(submitted, deliver, available, Set.of(RequiredAuthority.IS_REPRESENTATIVE));
 
   private Event eventNamed(String name) {
-    return Event.builder().lifecycleDefinition(version).name(name).build();
+    return Event.builder().lifecycleDefinition(version).name(name).label(name).build();
   }
 
   private Transition transition(
