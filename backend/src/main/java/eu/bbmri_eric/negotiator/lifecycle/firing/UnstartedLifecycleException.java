@@ -1,8 +1,8 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
 /**
- * Something asked a Lifecycle to move before it started, because it carries no Definition Version
- * Pin.
+ * Something asked a Resource Lifecycle to move before it started, because its link carries no
+ * Definition Version Pin.
  *
  * <p>This is not a refusal. With no graph the Evaluation Pipeline cannot run, so there is no
  * Failure Category to report, and {@code NO_TRANSITION} would blame the caller's Event for a

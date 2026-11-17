@@ -137,8 +137,8 @@ class LifecycleContextAssembler {
   }
 
   /**
-   * The State a Negotiation-scope move starts from. The caller has already found the Negotiation
-   * pinned, so one in no State is broken data, not an Unstarted Lifecycle.
+   * The State a Negotiation-scope move starts from. A Negotiation takes its first State right after
+   * its pin, so one in no State is broken data, not an Unstarted Lifecycle.
    */
   private static String stateOf(Negotiation negotiation) {
     String state = negotiation.getCurrentState();

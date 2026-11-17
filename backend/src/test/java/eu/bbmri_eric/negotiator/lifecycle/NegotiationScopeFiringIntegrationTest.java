@@ -7,7 +7,6 @@ import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.firing.EventFiring;
 import eu.bbmri_eric.negotiator.lifecycle.firing.LifecycleRef;
-import eu.bbmri_eric.negotiator.lifecycle.firing.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
@@ -150,6 +149,7 @@ class NegotiationScopeFiringIntegrationTest {
   void fire_whenAResourceHasNotStarted_isRefused() {
     pinTheNegotiationTo(writeTheNegotiationFlow());
     writeTheResourceFlow();
+    unpinTheResource();
     putTheResourceIn(MADE_AVAILABLE);
 
     EvaluationOutcome outcome = firing.fire(subject(), CONCLUDE, EvaluationContext.Caller.system());
@@ -162,6 +162,7 @@ class NegotiationScopeFiringIntegrationTest {
   @DisplayName("a Resource whose Lifecycle has not started does not stop the Negotiation's Events")
   void fire_whenAResourceHasNotStarted_stillMovesTheNegotiation() {
     pinTheNegotiationTo(writeTheNegotiationFlow());
+    unpinTheResource();
     putTheResourceIn(null);
 
     assertThat(firing.fire(subject(), PAUSE, admin()).permitted()).isTrue();
@@ -229,17 +230,6 @@ class NegotiationScopeFiringIntegrationTest {
   // ---------------------------------------------------------------- What cannot be answered
 
   @Test
-  @DisplayName("an unpinned Negotiation is refused by name, not judged against the active version")
-  void fire_whenTheNegotiationIsUnpinned_isRefusedByName() {
-    writeTheNegotiationFlow();
-
-    assertThatThrownBy(() -> firing.fire(subject(), PAUSE, admin()))
-        .isInstanceOf(UnstartedLifecycleException.class)
-        .hasMessageContaining("no Definition Version Pin")
-        .hasMessageContaining(NEGOTIATION);
-  }
-
-  @Test
   @DisplayName("an unknown Negotiation is not found")
   void fire_whenTheNegotiationDoesNotExist_isNotFound() {
     assertThatThrownBy(
@@ -303,10 +293,18 @@ class NegotiationScopeFiringIntegrationTest {
 
   private String lastLifecycleRecordState() {
     return jdbc.queryForObject(
-        "select changed_to from negotiation_lifecycle_record where negotiation_id = ?"
-            + " order by id desc limit 1",
+        "select s.name from negotiation_lifecycle_record r join state s on s.id = r.state_id"
+            + " where r.negotiation_id = ? order by r.id desc limit 1",
         String.class,
         NEGOTIATION);
+  }
+
+  private void unpinTheResource() {
+    jdbc.update(
+        "update negotiation_resource_link set lifecycle_definition_id = null"
+            + " where negotiation_id = ? and resource_id = ?",
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
   }
 
   private void putTheResourceIn(String state) {
