@@ -34,7 +34,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
  * {@code graph} types. If it compiles, those types are enough to drive a Lifecycle.
  *
  * <p>The test writes the definition rows and the Definition Version Pin as SQL, because the
- * definition entities are package private and the pin has no setter.
+ * definition entities are package private.
  *
  * <p>The subject is the seeded Negotiation {@code negotiation-1} and its Resource {@code
  * biobank:1:collection:1}. The Negotiation is IN_PROGRESS, and its representatives (109, 103),
@@ -527,7 +527,7 @@ class EventFiringIntegrationTest {
         "{}");
   }
 
-  /** Writes the pin straight onto the link row, because the pin has no setter. */
+  /** Writes the pin straight onto the link row, as a test fixture rather than through Spawn. */
   private void pinTheResourceTo(long versionId) {
     jdbc.update(
         "update negotiation_resource_link set lifecycle_definition_id = ?"
