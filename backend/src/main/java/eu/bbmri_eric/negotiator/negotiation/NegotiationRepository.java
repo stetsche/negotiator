@@ -18,9 +18,6 @@ public interface NegotiationRepository
 
   Optional<Negotiation> findDetailedById(String id);
 
-  @Query(value = "SELECT currentState from Negotiation where id = :id")
-  Optional<String> findNegotiationStateById(String id);
-
   List<Negotiation> findAllByCurrentState(String state);
 
   @Query(
@@ -38,17 +35,6 @@ public interface NegotiationRepository
         """,
       nativeQuery = true)
   Double getMedianResponseForNetwork(LocalDate since, LocalDate until, Long networkId);
-
-  @Query(
-      value =
-          """
-          SELECT rl.currentState
-          FROM Negotiation n
-          JOIN n.resourcesLink rl
-          JOIN rl.id.resource
-          WHERE n.id = :negotiationId AND rl.id.resource.sourceId = :resourceId
-        """)
-  Optional<String> findNegotiationResourceStateById(String negotiationId, String resourceId);
 
   boolean existsByIdAndCreatedBy_Id(String negotiationId, Long personId);
 
