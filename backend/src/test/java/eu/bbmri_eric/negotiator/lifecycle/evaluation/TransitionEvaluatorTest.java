@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
 
+import eu.bbmri_eric.negotiator.lifecycle.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
@@ -11,7 +12,6 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext.Caller;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext.Subject;
-import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardVerdict;
 import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;

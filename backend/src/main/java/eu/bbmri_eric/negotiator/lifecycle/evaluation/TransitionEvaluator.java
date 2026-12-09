@@ -1,9 +1,18 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_DEFINITION_VERSION_ID;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_EVENT;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_FROM_STATE;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_GUARD;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_REQUIRED_AUTHORITY;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.NO_TRANSITION_FOR_EVENT;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.REQUIRED_AUTHORITY_NOT_HELD;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.UNKNOWN_EVENT;
+
+import eu.bbmri_eric.negotiator.lifecycle.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
-import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardVerdict;
 import eu.bbmri_eric.negotiator.lifecycle.graph.RequiredAuthority;
@@ -50,15 +59,15 @@ public final class TransitionEvaluator {
     if (!graph.declaresEvent(event)) {
       return new EvaluationOutcome.Refused(
           FailureCategory.NO_TRANSITION,
-          "UNKNOWN_EVENT",
-          Map.of("event", event, "definitionVersionId", graph.definitionVersionId()));
+          UNKNOWN_EVENT,
+          Map.of(DETAIL_EVENT, event, DETAIL_DEFINITION_VERSION_ID, graph.definitionVersionId()));
     }
     Optional<CompiledTransition> edge = graph.transition(fromState, event);
     if (edge.isEmpty()) {
       return new EvaluationOutcome.Refused(
           FailureCategory.NO_TRANSITION,
-          "NO_TRANSITION_FOR_EVENT",
-          Map.of("event", event, "fromState", fromState));
+          NO_TRANSITION_FOR_EVENT,
+          Map.of(DETAIL_EVENT, event, DETAIL_FROM_STATE, fromState));
     }
     return gate(edge.get(), context, requirements);
   }
@@ -116,8 +125,8 @@ public final class TransitionEvaluator {
     if (!holdsRequiredAuthority(transition.requiredAuthority(), context)) {
       return new EvaluationOutcome.Refused(
           FailureCategory.AUTHORIZATION,
-          "REQUIRED_AUTHORITY_NOT_HELD",
-          Map.of("requiredAuthority", namesOf(transition.requiredAuthority())));
+          REQUIRED_AUTHORITY_NOT_HELD,
+          Map.of(DETAIL_REQUIRED_AUTHORITY, namesOf(transition.requiredAuthority())));
     }
     GuardVerdict requirement = requirements.check(transition.event(), context);
     if (!requirement.passed()) {
@@ -139,7 +148,7 @@ public final class TransitionEvaluator {
    */
   private static EvaluationOutcome refusedByGuard(GuardStep guard, GuardVerdict verdict) {
     Map<String, Object> details = new LinkedHashMap<>(verdict.details());
-    details.put("guard", guard.typeKey());
+    details.put(DETAIL_GUARD, guard.typeKey());
     return new EvaluationOutcome.Refused(
         FailureCategory.DOMAIN_STATE_CONFLICT, verdict.reasonCode(), details);
   }

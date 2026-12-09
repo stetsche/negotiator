@@ -1,5 +1,9 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_PARENT_NEGOTIATION_STATE;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_REQUIRED_PARENT_STATE;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.PARENT_NEGOTIATION_NOT_IN_PROGRESS;
+
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardVerdict;
 import java.util.List;
@@ -62,11 +66,11 @@ class NegotiationApprovedGuard implements Guard<NegotiationApprovedGuard.Params>
       return GuardVerdict.pass();
     }
     return GuardVerdict.fail(
-        "PARENT_NEGOTIATION_NOT_IN_PROGRESS",
+        PARENT_NEGOTIATION_NOT_IN_PROGRESS,
         Map.of(
-            "parentNegotiationState",
+            DETAIL_PARENT_NEGOTIATION_STATE,
             parentState == null ? "none" : parentState,
-            "requiredParentState",
+            DETAIL_REQUIRED_PARENT_STATE,
             params.parentStates()));
   }
 }
