@@ -34,9 +34,9 @@ public class NegotiationResourceLifecycleRecord extends AuditEntity
   private Resource resource;
 
   /**
-   * The row id of the State reached, in the Definition Version the Resource is pinned to, or for a
-   * Resource with no pin in the version active when the Record was written. A plain id rather than
-   * an association, because the State belongs to the Lifecycle.
+   * The row id of the State reached, in the Definition Version the Resource is pinned to. A Record
+   * from before the cutover references the seeded version, even where the link has no pin. A plain
+   * id rather than an association, because the State belongs to the Lifecycle.
    */
   @Column(name = "state_id", nullable = false, updatable = false)
   private Long stateId;
