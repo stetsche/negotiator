@@ -469,7 +469,8 @@ class EventFiringIntegrationTest {
 
   /**
    * A link gets its pin and its first State together, so a pinned link with no State is broken
-   * data, not a Lifecycle that has yet to start.
+   * data, not a Lifecycle that has yet to start. It fails as a server fault rather than taking the
+   * Unstarted Lifecycle's 404 or empty listing.
    */
   @Test
   @DisplayName("a pinned Resource in no State is broken data, not an Unstarted Lifecycle")
