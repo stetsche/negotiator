@@ -117,13 +117,13 @@ public record EvaluationContext(
    * all {@code TERMINAL_AGGREGATION} needs.
    *
    * <p>Two Resources of one Negotiation may run different Definition Versions, so only the version
-   * pinned to a Resource can say whether its State is terminal. A Resource with no pin or no State
-   * has no version to ask, and has not finished. The interface is sealed, so a rule that switches
-   * over it must handle a Resource that has not started.
+   * pinned to a Resource can say whether its State is terminal. A Resource with no pin has no
+   * version to ask, and has not finished. The interface is sealed, so a rule that switches over it
+   * must handle a Resource that has not started.
    */
   public sealed interface SiblingResource {
 
-    long resourceId();
+    String sourceId();
 
     /** Whether this Resource's Lifecycle has reached a State its own version calls terminal. */
     boolean isFinished();
@@ -133,7 +133,8 @@ public record EvaluationContext(
      * resolves these graphs through the cache before evaluation, so the Transition Evaluator loads
      * nothing.
      */
-    record Started(long resourceId, @NonNull String currentState, @NonNull CompiledGraph graph)
+    record Started(
+        @NonNull String sourceId, @NonNull String currentState, @NonNull CompiledGraph graph)
         implements SiblingResource {
 
       @Override
@@ -143,11 +144,10 @@ public record EvaluationContext(
     }
 
     /**
-     * A Resource whose Lifecycle has not started: it has no Definition Version Pin, or no State. A
-     * State an Override wrote onto an unpinned link is not a position in any graph, so it is not
-     * carried.
+     * A Resource whose Lifecycle has not started, because its link has no Definition Version Pin.
+     * It carries no State, because the State name an old unpinned row holds is in no graph.
      */
-    record Unstarted(long resourceId) implements SiblingResource {
+    record Unstarted(@NonNull String sourceId) implements SiblingResource {
 
       @Override
       public boolean isFinished() {
