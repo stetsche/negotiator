@@ -12,7 +12,10 @@ import java.util.List;
 import lombok.extern.apachecommons.CommonsLog;
 import org.springframework.stereotype.Service;
 
-/** Starts Resource Lifecycles when Resource work begins, and tells their representatives. */
+/**
+ * Tells representatives that a request needs their attention, and starts Resource Lifecycles left
+ * unstarted on an IN_PROGRESS Negotiation.
+ */
 @Service
 @CommonsLog
 class ResourceNotificationService {
