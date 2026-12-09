@@ -140,9 +140,9 @@ class NegotiationScopeFiringIntegrationTest {
   }
 
   /**
-   * An unpinned link has no graph to say whether its State is terminal, even when an Override wrote
-   * it one that a pinned version would call terminal. It has not finished, so it holds the
-   * Negotiation open rather than being left out of the count.
+   * An unpinned link has no graph to say whether its State is terminal, even when a row from an
+   * earlier release holds one that a pinned version would call terminal. It has not finished, so it
+   * holds the Negotiation open rather than being left out of the count.
    */
   @Test
   @DisplayName("a Resource whose Lifecycle has not started holds the Negotiation open")

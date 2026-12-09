@@ -194,12 +194,12 @@ class SpawnIntegrationTest {
   }
 
   /**
-   * The Override can write a State onto a Resource before approval. Spawn pins that Resource but
-   * leaves the State alone, and the Resource is not counted as started.
+   * A row from an earlier release can hold a State but no pin. Spawn pins that Resource but leaves
+   * the State alone, and the Resource is not counted as started.
    */
   @Test
-  @DisplayName("a Resource the Override gave a State before approval is pinned, not restarted")
-  void approve_pinsButDoesNotRestartAResourceTheOverrideGaveAState() {
+  @DisplayName("a Resource with a State but no pin is pinned, not restarted")
+  void approve_pinsButDoesNotRestartAResourceThatHasAState() {
     pinTheNegotiationTo(writeTheNegotiationFlow());
     long active = writeTheResourceFlow(1, true);
     putTheResourceIn(REPRESENTED_ROW_ID, CHECKING);
