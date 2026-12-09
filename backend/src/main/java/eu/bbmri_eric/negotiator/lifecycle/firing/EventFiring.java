@@ -33,12 +33,13 @@ public interface EventFiring {
    * Fires {@code event} at the Lifecycle {@code lifecycle} names, on behalf of {@code caller}.
    *
    * <p>When the Evaluation Pipeline permits the move, this method has already committed it by the
-   * time it returns: it has written the new State, appended one Lifecycle Record, then run the
-   * Transition's Actions in order, and finally published one {@code NegotiationStateChangeEvent} or
-   * {@code ResourceStateChangeEvent}, whichever the scope calls for, with no Post id. An Action
-   * that throws rolls the move back and nothing is published. When it refuses, nothing is written,
-   * no Action runs, nothing is published, and the returned {@link EvaluationOutcome.Refused}
-   * carries the category and reason code.
+   * time it returns: it has written the new State, appended its Lifecycle Record (none for a
+   * Resource arriving at {@code SUBMITTED}), then run the Transition's Actions in order, and
+   * finally published one {@code NegotiationStateChangeEvent} or {@code ResourceStateChangeEvent},
+   * whichever the scope calls for, with no Post id. An Action that throws rolls the move back and
+   * nothing is published. When it refuses, nothing is written, no Action runs, nothing is
+   * published, and the returned {@link EvaluationOutcome.Refused} carries the category and reason
+   * code.
    *
    * <p>A refusal is a return value, not an exception, so each caller maps the category to its own
    * HTTP status. Exceptions mean the data cannot be judged: an Unstarted Lifecycle, broken rows, or
@@ -107,4 +108,19 @@ public interface EventFiring {
    */
   Set<String> possibleEventsIfRequirementsMet(
       LifecycleRef lifecycle, EvaluationContext.Caller caller);
+
+  /**
+   * Writes {@code toState} onto a Resource's link through the same commit as {@link #fire}, with no
+   * judgement and no Action, and publishes a {@code ResourceStateChangeEvent} named {@code
+   * OVERRIDE}. Joins the caller's transaction and refuses to run without one.
+   *
+   * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is
+   *     active
+   * @throws IllegalStateException if the link carries no Definition Version Pin
+   * @throws eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationException if the pinned
+   *     Definition Version declares no State named {@code toState}
+   * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
+   *     Negotiation
+   */
+  void override(LifecycleRef.ResourceLifecycle lifecycle, String toState);
 }
