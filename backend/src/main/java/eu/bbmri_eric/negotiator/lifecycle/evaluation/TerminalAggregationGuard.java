@@ -1,5 +1,10 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_RESOURCE_COUNT;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_UNFINISHED_COUNT;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_UNFINISHED_RESOURCE_IDS;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.RESOURCES_STILL_RUNNING;
+
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardVerdict;
 import java.util.List;
@@ -44,13 +49,13 @@ class TerminalAggregationGuard implements Guard<NoParams> {
       return GuardVerdict.pass();
     }
     return GuardVerdict.fail(
-        "RESOURCES_STILL_RUNNING",
+        RESOURCES_STILL_RUNNING,
         Map.of(
-            "unfinishedResourceIds",
+            DETAIL_UNFINISHED_RESOURCE_IDS,
             unfinished.stream().map(EvaluationContext.SiblingResource::sourceId).toList(),
-            "unfinishedCount",
+            DETAIL_UNFINISHED_COUNT,
             unfinished.size(),
-            "resourceCount",
+            DETAIL_RESOURCE_COUNT,
             context.siblingResources().size()));
   }
 }
