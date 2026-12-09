@@ -41,11 +41,11 @@ public final class RefusalReasons {
 
   /**
    * The parent Negotiation is not in a State the {@code NEGOTIATION_APPROVED} Guard admits.
-   * Details: {@link #DETAIL_PARENT_NEGOTIATION_STATE}, {@link #DETAIL_REQUIRED_PARENT_STATE},
+   * Details: {@link #DETAIL_PARENT_NEGOTIATION_STATE}, {@link #DETAIL_REQUIRED_PARENT_STATES},
    * {@link #DETAIL_GUARD}.
    */
-  public static final String PARENT_NEGOTIATION_NOT_IN_PROGRESS =
-      "PARENT_NEGOTIATION_NOT_IN_PROGRESS";
+  public static final String PARENT_NEGOTIATION_NOT_IN_REQUIRED_STATE =
+      "PARENT_NEGOTIATION_NOT_IN_REQUIRED_STATE";
 
   /**
    * Some Resource of the Negotiation is not in a terminal State. Details: {@link
@@ -78,8 +78,8 @@ public final class RefusalReasons {
   /** The parent Negotiation's current State, or {@code none} if it has none. */
   public static final String DETAIL_PARENT_NEGOTIATION_STATE = "parentNegotiationState";
 
-  /** The parent Negotiation States the Guard admits. */
-  public static final String DETAIL_REQUIRED_PARENT_STATE = "requiredParentState";
+  /** The parent Negotiation States the Guard admits, as its params name them. */
+  public static final String DETAIL_REQUIRED_PARENT_STATES = "requiredParentStates";
 
   /** The ids of the Resources that are not in a terminal State. */
   public static final String DETAIL_UNFINISHED_RESOURCE_IDS = "unfinishedResourceIds";
