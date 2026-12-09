@@ -5,6 +5,7 @@ import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
 import eu.bbmri_eric.negotiator.common.exceptions.WrongRequestException;
 import eu.bbmri_eric.negotiator.lifecycle.FiringOutcome;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
@@ -42,6 +43,7 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   private final NegotiationRepository negotiationRepository;
   private final PostRepository postRepository;
   private final PersonRepository personRepository;
+  private final LifecycleDescriptions lifecycleDescriptions;
   private final LifecycleEvents lifecycleEvents;
   private final LifecycleRefusals refusals;
 
@@ -72,11 +74,17 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   /**
    * The Post is written before firing, because the published state change must name it. A refusal
    * is thrown inside the transaction, so the Post goes with it.
+   *
+   * <p>The Event's label is read first, and that is also the check that the Event is known: one the
+   * Negotiation's Definition Version does not declare fails with {@link IllegalArgumentException}
+   * before anyone's rights are checked. For a Negotiation that does not exist the label comes from
+   * the active version, so a caller who may not fire cannot tell a missing Negotiation from a
+   * forbidden one.
    */
   private String fire(String negotiationId, String event, @Nullable String message) {
     String notAllowed =
         "You are not allowed to %s the Negotiation"
-            .formatted(NegotiationEvent.valueOf(event).getLabel().toLowerCase());
+            .formatted(eventLabel(negotiationId, event).toLowerCase());
     if (!isCreatorOrAdmin(negotiationId)) {
       throw new ForbiddenRequestException(notAllowed);
     }
@@ -122,5 +130,12 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
     }
     return AuthenticatedUserContext.getRoles().contains("ROLE_ADMIN")
         || negotiationRepository.existsByIdAndCreatedBy_Id(negotiationId, userId);
+  }
+
+  private String eventLabel(String negotiationId, String event) {
+    return lifecycleDescriptions
+        .eventPinnedOrActive(LifecycleRef.negotiation(negotiationId), event)
+        .map(LifecycleDescriptions.Description::label)
+        .orElseThrow(() -> new IllegalArgumentException("Unknown Negotiation Event: " + event));
   }
 }

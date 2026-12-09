@@ -380,9 +380,12 @@ public class NegotiationLifecycleServiceImplTest {
                 negotiationDTO.getId(), "biobank:1:collection:2", "INDICATE_ACCESS_CONDITIONS"));
     assertEquals(
         "REPRESENTATIVE_CONTACTED",
-        negotiationRepository
-            .findNegotiationResourceStateById(negotiationDTO.getId(), "biobank:1:collection:2")
-            .orElseThrow());
+        transactionTemplate.execute(
+            status ->
+                negotiationRepository
+                    .findById(negotiationDTO.getId())
+                    .orElseThrow()
+                    .getCurrentStateForResource("biobank:1:collection:2")));
   }
 
   @Test
@@ -421,11 +424,7 @@ public class NegotiationLifecycleServiceImplTest {
         () ->
             resourceLifecycleService.sendEvent(
                 negotiation.getId(), "biobank:1:collection:1", "CONTACT"));
-    assertEquals(
-        before,
-        negotiationRepository
-            .findNegotiationResourceStateById(negotiation.getId(), "biobank:1:collection:1")
-            .orElseThrow());
+    assertEquals(before, negotiation.getCurrentStateForResource("biobank:1:collection:1"));
   }
 
   @Test
@@ -628,7 +627,7 @@ public class NegotiationLifecycleServiceImplTest {
             () -> {
               assertEquals(
                   "CONCLUDED",
-                  negotiationRepository.findNegotiationStateById(negotiation.getId()).get());
+                  negotiationRepository.findById(negotiation.getId()).get().getCurrentState());
             });
   }
 }
