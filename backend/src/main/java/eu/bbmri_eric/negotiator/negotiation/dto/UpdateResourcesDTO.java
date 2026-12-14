@@ -1,8 +1,6 @@
 package eu.bbmri_eric.negotiator.negotiation.dto;
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceStateNameDeserializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -24,15 +22,14 @@ public class UpdateResourcesDTO {
   /**
    * Name of the State to put the listed Resources into.
    *
-   * <p>The default is a Well-known State name. A request that names no State gets {@code
-   * SUBMITTED}, which is wrong for any Resource Definition Family that has no such State: the
-   * update then writes a name the family does not contain. An explicit {@code null} is refused: no
-   * link may lose its State.
+   * <p>A request that names no State gets the Well-known State {@code SUBMITTED}. An explicit
+   * {@code null} is refused: no link may lose its State. The update checks the name against each
+   * listed link's Definition Version and refuses one it does not declare. The check is not here,
+   * because the body names no Lifecycle.
    */
   @Schema(
       description = "Name of the state to put the listed resources into",
       example = "RESOURCE_AVAILABLE")
-  @JsonDeserialize(using = NegotiationResourceStateNameDeserializer.class)
   @NotNull(message = "The state must not be null.")
   private String state = WellKnownResourceStates.SUBMITTED;
 

@@ -82,6 +82,6 @@ class ResourceLifecycleDiagramTest {
 
   private static DefinitionDescription definition(
       String initialState, TransitionDescription... transitions) {
-    return new DefinitionDescription(initialState, List.of(), List.of(transitions));
+    return new DefinitionDescription(initialState, List.of(), List.of(), List.of(transitions));
   }
 }
