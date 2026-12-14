@@ -40,8 +40,6 @@ import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationUpdateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
 import eu.bbmri_eric.negotiator.negotiation.request.RequestRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
 import eu.bbmri_eric.negotiator.post.Post;
 import eu.bbmri_eric.negotiator.post.PostRepository;
 import eu.bbmri_eric.negotiator.user.Person;
@@ -1492,7 +1490,7 @@ public class NegotiationControllerTests {
   void sendEvent_ResourceEventWithUnmetRequirement_ConflictUnmetRequirement() throws Exception {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
-        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT.name()));
+        new InformationRequirement(accessForm, "CONTACT"));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1512,8 +1510,7 @@ public class NegotiationControllerTests {
       throws Exception {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
-        new InformationRequirement(
-            accessForm, NegotiationResourceEvent.INDICATE_ACCESS_CONDITIONS.name()));
+        new InformationRequirement(accessForm, "INDICATE_ACCESS_CONDITIONS"));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1530,7 +1527,7 @@ public class NegotiationControllerTests {
       throws Exception {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
-        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT.name()));
+        new InformationRequirement(accessForm, "CONTACT"));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -2084,15 +2081,15 @@ public class NegotiationControllerTests {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$", hasSize(3)))
         .andDo(print())
-        .andExpect(jsonPath("$[0].value", is(NegotiationEvent.ABANDON.getValue())))
-        .andExpect(jsonPath("$[0].label", is(NegotiationEvent.ABANDON.getLabel())))
-        .andExpect(jsonPath("$[0].description", is(NegotiationEvent.ABANDON.getDescription())))
-        .andExpect(jsonPath("$[1].value", is(NegotiationEvent.CONCLUDE.getValue())))
-        .andExpect(jsonPath("$[1].label", is(NegotiationEvent.CONCLUDE.getLabel())))
-        .andExpect(jsonPath("$[1].description", is(NegotiationEvent.CONCLUDE.getDescription())))
-        .andExpect(jsonPath("$[2].value", is(NegotiationEvent.PAUSE.getValue())))
-        .andExpect(jsonPath("$[2].label", is(NegotiationEvent.PAUSE.getLabel())))
-        .andExpect(jsonPath("$[2].description", is(NegotiationEvent.PAUSE.getDescription())));
+        .andExpect(jsonPath("$[0].value", is("ABANDON")))
+        .andExpect(jsonPath("$[0].label", is("Abandon")))
+        .andExpect(jsonPath("$[0].description", is("Abandon the negotiation")))
+        .andExpect(jsonPath("$[1].value", is("CONCLUDE")))
+        .andExpect(jsonPath("$[1].label", is("Conclude")))
+        .andExpect(jsonPath("$[1].description", is("Conclude the negotiation")))
+        .andExpect(jsonPath("$[2].value", is("PAUSE")))
+        .andExpect(jsonPath("$[2].label", is("Pause")))
+        .andExpect(jsonPath("$[2].description", is("Pause the negotiation")));
   }
 
   @WithMockNegotiatorUser(id = 109L)

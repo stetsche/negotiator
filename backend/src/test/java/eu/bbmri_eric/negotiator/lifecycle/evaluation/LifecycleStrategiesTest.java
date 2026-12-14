@@ -249,8 +249,8 @@ class LifecycleStrategiesTest {
   }
 
   /**
-   * {@code DisablePostsAction} changes both flags, which is why {@code BOTH} exists. Without it the
-   * abandon Transition would need two Wiring rows.
+   * Abandoning a running Negotiation closes both kinds of post at once, which is why {@code BOTH}
+   * exists. Without it the abandon Transition would need two Wiring rows.
    */
   @ParameterizedTest
   @CsvSource({
@@ -258,8 +258,8 @@ class LifecycleStrategiesTest {
     "PRIVATE,true,'private=true'",
     "BOTH,false,'public=false,private=false'"
   })
-  @DisplayName("post-visibility reproduces each of the three dump Actions from one Wiring row")
-  void setPostVisibility_reproducesEachDumpActionFromOneWiringRow(
+  @DisplayName("post-visibility reproduces each of the three post effects from one Wiring row")
+  void setPostVisibility_reproducesEachPostEffectFromOneWiringRow(
       String scope, boolean enabled, String expected) {
     SetPostVisibilityAction action = new SetPostVisibilityAction(posts);
 

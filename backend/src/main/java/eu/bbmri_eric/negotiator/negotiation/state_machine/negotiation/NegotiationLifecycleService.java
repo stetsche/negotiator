@@ -9,9 +9,9 @@ import org.springframework.stereotype.Service;
  * This interface provides a specification for Lifecycle management operations on a Negotiation
  * level.
  *
- * <p>States and Events pass through this interface as names, so callers never touch a Lifecycle
- * enum. Callers validate an Event name before calling, so an unknown name gets a different error
- * than a known Event that cannot fire from the current State.
+ * <p>States and Events pass through this interface as names. Callers validate an Event name before
+ * calling, so an unknown name gets a different error than a known Event that cannot fire from the
+ * current State.
  */
 @Service
 public interface NegotiationLifecycleService {

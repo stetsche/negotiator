@@ -35,7 +35,6 @@ import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
@@ -81,8 +80,8 @@ public class ResourceControllerTests {
   @Autowired private InformationRequirementRepository informationRequirementRepository;
 
   /**
-   * Real behaviour unless a test stubs it. On the Spring Statemachine path both listings return the
-   * same set, so only a stub can tell which one a Requirement Hint follows.
+   * Real behaviour unless a test stubs it. A stub can make the two listings differ, which tells
+   * which one a Requirement Hint follows.
    */
   @MockitoSpyBean private ResourceLifecycleService resourceLifecycleService;
 
@@ -306,8 +305,7 @@ public class ResourceControllerTests {
     Long requirementId =
         informationRequirementService
             .createInformationRequirement(
-                new InformationRequirementCreateDTO(
-                    1L, NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name()))
+                new InformationRequirementCreateDTO(1L, "MARK_AS_CHECKING_AVAILABILITY"))
             .getId();
     String payload =
         """
@@ -386,7 +384,7 @@ public class ResourceControllerTests {
   @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void requirementHint_followsTheEventsPossibleOnceRequirementsAreMet() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
-    String event = NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name();
+    String event = "MARK_AS_CHECKING_AVAILABILITY";
     Long requirementId =
         informationRequirementService
             .createInformationRequirement(
@@ -415,7 +413,7 @@ public class ResourceControllerTests {
   @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void requirementHint_isOmittedForAnEventNotPossibleOnceRequirementsAreMet() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
-    String event = NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name();
+    String event = "MARK_AS_CHECKING_AVAILABILITY";
     Long requirementId =
         informationRequirementService
             .createInformationRequirement(
