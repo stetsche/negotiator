@@ -6,7 +6,6 @@ import static org.mockito.Mockito.lenient;
 
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -17,7 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -189,20 +188,16 @@ class NegotiationStatusChangeHandlerTest {
   }
 
   /**
-   * Every Negotiation State without a branch in the handler notifies nobody. The source lists the
-   * complement of the four branched States, so a newly added State joins this test automatically.
+   * The handler has no branch for these v1 States, so entering one notifies nobody. DRAFT has its
+   * own test.
    */
   @ParameterizedTest
-  @EnumSource(
-      value = NegotiationState.class,
-      mode = EnumSource.Mode.EXCLUDE,
-      names = {"SUBMITTED", "IN_PROGRESS", "DECLINED", "ABANDONED"})
-  void notify_WhenStateHasNoBranch_NotifiesNobody(NegotiationState toState) {
+  @ValueSource(strings = {"APPROVED", "PAUSED", "CONCLUDED"})
+  void notify_WhenStateHasNoBranch_NotifiesNobody(String toState) {
     // Given
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
-        new NegotiationStateChangeEvent(
-            this, negotiationId, "SUBMITTED", toState.name(), "APPROVE", null);
+        new NegotiationStateChangeEvent(this, negotiationId, "SUBMITTED", toState, "APPROVE", null);
 
     // When
     handler.notify(event);
