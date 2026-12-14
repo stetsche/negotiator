@@ -43,17 +43,24 @@ class LifecycleDescriptionsImpl implements LifecycleDescriptions {
   @Override
   @Transactional(readOnly = true)
   public Optional<Description> eventPinnedOrActive(LifecycleRef lifecycle, String event) {
-    long version;
+    return definitions.event(pinnedOrActive(lifecycle), event);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<Description> statePinnedOrActive(LifecycleRef lifecycle, String state) {
+    return definitions.state(pinnedOrActive(lifecycle), state);
+  }
+
+  private long pinnedOrActive(LifecycleRef lifecycle) {
     try {
-      version = assembler.pinOf(lifecycle);
+      return assembler.pinOf(lifecycle);
     } catch (UnstartedLifecycleException | EntityNotFoundException e) {
-      version =
-          switch (lifecycle) {
-            case LifecycleRef.NegotiationLifecycle n -> definitions.resolveForNegotiation();
-            case LifecycleRef.ResourceLifecycle r -> definitions.resolveForResource();
-          };
+      return switch (lifecycle) {
+        case LifecycleRef.NegotiationLifecycle n -> definitions.resolveForNegotiation();
+        case LifecycleRef.ResourceLifecycle r -> definitions.resolveForResource();
+      };
     }
-    return definitions.event(version, event);
   }
 
   @Override
@@ -63,7 +70,15 @@ class LifecycleDescriptionsImpl implements LifecycleDescriptions {
 
   @Override
   public DefinitionDescription activeResourceDefinition() {
-    long version = definitions.resolveForResource();
+    return describe(definitions.resolveForResource());
+  }
+
+  @Override
+  public DefinitionDescription activeNegotiationDefinition() {
+    return describe(definitions.resolveForNegotiation());
+  }
+
+  private DefinitionDescription describe(long version) {
     CompiledGraph graph = definitions.graphFor(version);
     List<TransitionDescription> transitions =
         graph.states().stream()
@@ -71,7 +86,10 @@ class LifecycleDescriptionsImpl implements LifecycleDescriptions {
             .map(t -> new TransitionDescription(t.fromState(), t.event(), t.toState()))
             .toList();
     return new DefinitionDescription(
-        graph.initialState(), definitions.states(version), transitions);
+        graph.initialState(),
+        definitions.states(version),
+        definitions.events(version),
+        transitions);
   }
 
   /**
