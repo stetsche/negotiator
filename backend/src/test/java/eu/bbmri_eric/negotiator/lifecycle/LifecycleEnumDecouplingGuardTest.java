@@ -37,14 +37,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Fails the build if production code outside {@code negotiation/state_machine/} and the three
- * metadata DTOs references one of the four Lifecycle enums.
+ * Fails the build if production code outside {@code negotiation/state_machine/} references one of
+ * the four Lifecycle enums.
  *
  * <p>It applies two rules, because code can couple to an enum in two ways.
  *
  * <ul>
  *   <li>The <em>identifier rule</em> reads every production source as text and fails on a
- *       whole-word occurrence of an enum's name outside the exemptions. It catches imports, field
+ *       whole-word occurrence of an enum's name outside the exemption. It catches imports, field
  *       types, fully qualified names, {@code switch} subjects and class literals.
  *   <li>The <em>signature rule</em> covers what a text scan cannot. A consumer can call {@code
  *       event.getToState().name()} without naming any enum, and that code stops compiling once the
@@ -78,16 +78,6 @@ class LifecycleEnumDecouplingGuardTest {
    */
   private static final String STATE_MACHINE_PACKAGE_PATH =
       NEGOTIATOR_PACKAGE_PATH + "/negotiation/state_machine";
-
-  /**
-   * The two metadata DTOs, each holding one enum as its {@code value} field. They stay exempt until
-   * someone decides whether an endpoint listing every State still makes sense. They are listed by
-   * full path, so another file with the same simple name is not exempt.
-   */
-  private static final List<String> METADATA_DTO_FILES =
-      List.of(
-          NEGOTIATOR_PACKAGE_PATH + "/negotiation/dto/NegotiationStateMetadataDto.java",
-          NEGOTIATOR_PACKAGE_PATH + "/governance/resource/dto/ResourceEventMetadataDto.java");
 
   /**
    * Well below the real size of the production tree. It still fails when the scan root resolves to
@@ -143,8 +133,8 @@ class LifecycleEnumDecouplingGuardTest {
                 - a label, a description, an existence check or a Resource State's Progress
                   Order comes from LifecycleDescriptions, read through the Lifecycle's pin.
 
-              The only exemptions are %s (the Lifecycle's own package) and the two metadata
-              DTOs. Do not add an exemption to make the build pass."""
+              The only exemption is %s (the Lifecycle's own package). Do not add an exemption
+              to make the build pass."""
                   .formatted(STATE_MACHINE_PACKAGE_PATH.replace('/', '.'))));
     }
   }
@@ -297,7 +287,7 @@ class LifecycleEnumDecouplingGuardTest {
   }
 
   @Test
-  @DisplayName("the guard scans a real production tree, and the exemptions are what make it green")
+  @DisplayName("the guard scans a real production tree, and the exemption is what makes it green")
   void guard_scansTheTreeItClaimsToProtect() {
     List<Path> sources = sourceFiles();
     assertTrue(
@@ -341,7 +331,7 @@ class LifecycleEnumDecouplingGuardTest {
   }
 
   @Test
-  @DisplayName("the guard exempts only files that still exist and still need exempting")
+  @DisplayName("the guard's one exemption still exists")
   void guard_exemptsOnlyWhatItStillHasTo() {
     Path stateMachineRoot = productionRoot().resolve(STATE_MACHINE_PACKAGE_PATH);
     assertTrue(
@@ -351,23 +341,6 @@ class LifecycleEnumDecouplingGuardTest {
         guard goes with it; if the package merely moved, an entire tree of enum references is
         currently covered by no rule at all."""
             .formatted(STATE_MACHINE_PACKAGE_PATH));
-
-    for (String dto : METADATA_DTO_FILES) {
-      Path file = productionRoot().resolve(dto);
-      assertTrue(
-          Files.isRegularFile(file),
-          """
-          The exempted metadata DTO %s no longer exists. If it moved or was renamed, remove this
-          exemption in the same change. Otherwise the guard exempts a file that is not there, and
-          whatever replaced it is unguarded."""
-              .formatted(dto));
-      assertTrue(
-          codeLines(file).stream().anyMatch(LifecycleEnumDecouplingGuardTest::namesALifecycleEnum),
-          """
-          The exempted metadata DTO %s no longer names a Lifecycle enum, so the exemption buys
-          nothing. Delete its entry from METADATA_DTO_FILES."""
-              .formatted(dto));
-    }
   }
 
   /**
@@ -389,16 +362,11 @@ class LifecycleEnumDecouplingGuardTest {
   }
 
   private static Predicate<Path> isSubjectToTheIdentifierRule() {
-    return file -> !isInStateMachinePackage(file) && !isAnExemptMetadataDto(file);
+    return file -> !isInStateMachinePackage(file);
   }
 
   private static boolean isInStateMachinePackage(Path file) {
     return file.toAbsolutePath().startsWith(productionRoot().resolve(STATE_MACHINE_PACKAGE_PATH));
-  }
-
-  private static boolean isAnExemptMetadataDto(Path file) {
-    return METADATA_DTO_FILES.stream()
-        .anyMatch(dto -> file.toAbsolutePath().equals(productionRoot().resolve(dto)));
   }
 
   private static List<Class<?>> seamTypes() {

@@ -3,17 +3,15 @@ package eu.bbmri_eric.negotiator.negotiation.state_machine.resource;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceEventMetadataDto;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceStateMetadataDto;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.Description;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.StateDescription;
 import eu.bbmri_eric.negotiator.negotiation.mappers.ResourceEventAssembler;
 import eu.bbmri_eric.negotiator.negotiation.mappers.ResourceStateAssembler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.Arrays;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.extern.apachecommons.CommonsLog;
-import org.modelmapper.ModelMapper;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
@@ -29,19 +27,16 @@ import org.springframework.web.server.ResponseStatusException;
 @CommonsLog
 @Tag(name = "Resource Lifecycle", description = "Information about the lifecycle of Resources")
 public class ResourceLifecycleController {
-  private final ModelMapper modelMapper;
   private final ResourceStateAssembler assembler;
   private final ResourceEventAssembler resourceEventAssembler;
   private final ResourceLifecycleService resourceLifecycleService;
   private final LifecycleDescriptions lifecycleDescriptions;
 
   public ResourceLifecycleController(
-      ModelMapper modelMapper,
       ResourceStateAssembler assembler,
       ResourceEventAssembler resourceEventAssembler,
       ResourceLifecycleService resourceLifecycleService,
       LifecycleDescriptions lifecycleDescriptions) {
-    this.modelMapper = modelMapper;
     this.assembler = assembler;
     this.resourceEventAssembler = resourceEventAssembler;
     this.resourceLifecycleService = resourceLifecycleService;
@@ -80,29 +75,33 @@ public class ResourceLifecycleController {
         state.name(), state.progressOrder(), state.label(), state.description());
   }
 
+  /**
+   * Every Event the same version declares, whether or not it sits on a Transition, so the Override
+   * Event is listed.
+   */
   @GetMapping(value = "/resource-lifecycle/events")
   @Operation(summary = "Retrieve metadata about all possible resource events")
   public CollectionModel<EntityModel<ResourceEventMetadataDto>> getAllEvents() {
     return resourceEventAssembler.toCollectionModel(
-        Arrays.stream(NegotiationResourceEvent.class.getEnumConstants())
-            .map(resourceEvent -> modelMapper.map(resourceEvent, ResourceEventMetadataDto.class))
-            .collect(Collectors.toSet()));
+        lifecycleDescriptions.activeResourceDefinition().events().stream()
+            .map(ResourceLifecycleController::metadataOf)
+            .toList());
   }
 
+  /** One Event of the same version. The name is upper-cased; an unknown name is an empty 400. */
   @GetMapping(value = "/resource-lifecycle/events/{event}")
   @Operation(summary = "Retrieve metadata about all a specific resource event")
   public EntityModel<ResourceEventMetadataDto> getEvent(@Valid @PathVariable String event) {
     return resourceEventAssembler.toModel(
-        modelMapper.map(eventNamed(event), ResourceEventMetadataDto.class));
+        lifecycleDescriptions
+            .activeResourceDefinition()
+            .event(event.toUpperCase())
+            .map(ResourceLifecycleController::metadataOf)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST)));
   }
 
-  /** Upper-cases the Event named in the path and refuses an unknown name with an empty 400. */
-  private static NegotiationResourceEvent eventNamed(String event) {
-    try {
-      return NegotiationResourceEvent.valueOf(event.toUpperCase());
-    } catch (IllegalArgumentException e) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    }
+  private static ResourceEventMetadataDto metadataOf(Description event) {
+    return new ResourceEventMetadataDto(event.name(), event.label(), event.description());
   }
 
   @GetMapping(value = "/resource-lifecycle")

@@ -20,6 +20,7 @@ import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceResponseModel;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceUpdateDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithOrgDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithStatusDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
@@ -62,6 +63,7 @@ public class ResourceServiceImpl implements ResourceService {
   private final NegotiationAccessManager negotiationAccessManager;
   private final LifecycleReferences lifecycleReferences;
   private final LifecycleEvents lifecycleEvents;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   private static final long DEFAULT_ACCESS_FORM_ID = 1L;
 
@@ -77,7 +79,8 @@ public class ResourceServiceImpl implements ResourceService {
       OrganizationRepository organizationRepository,
       NegotiationAccessManager negotiationAccessManager,
       LifecycleReferences lifecycleReferences,
-      LifecycleEvents lifecycleEvents) {
+      LifecycleEvents lifecycleEvents,
+      LifecycleDescriptions lifecycleDescriptions) {
     this.networkRepository = networkRepository;
     this.repository = repository;
     this.personRepository = personRepository;
@@ -90,6 +93,7 @@ public class ResourceServiceImpl implements ResourceService {
     this.negotiationAccessManager = negotiationAccessManager;
     this.lifecycleReferences = lifecycleReferences;
     this.lifecycleEvents = lifecycleEvents;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   private static boolean isStateMachineInitialized(String state) {
@@ -184,8 +188,9 @@ public class ResourceServiceImpl implements ResourceService {
   @Transactional
   public List<ResourceWithStatusDTO> updateResourcesInANegotiation(
       String negotiationId, UpdateResourcesDTO updateResourcesDTO) {
-    Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> resourcesToUpdate = fetchResourcesFromDB(updateResourcesDTO.getResourceIds());
+    refuseAnUnknownState(negotiationId, resourcesToUpdate, updateResourcesDTO.getState());
+    Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> added = addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
     pinTheNewLinks(negotiation, added);
     if (!negotiation.getCurrentState().equals(WellKnownNegotiationStates.DRAFT)) {
@@ -223,6 +228,27 @@ public class ResourceServiceImpl implements ResourceService {
     } else if (isStateMachineInitialized(state)) {
       lifecycleEvents.override(
           new LifecycleRef.ResourceLifecycle(negotiation.getId(), resource.getSourceId()), state);
+    }
+  }
+
+  /**
+   * Refuses a State name that a listed link's Definition Version does not declare: its pinned
+   * version, or for a link with no pin yet, or none at all, the active Resource version it would be
+   * pinned to; with no listed link found, that active version. Checked first, before who is asking,
+   * whether the Lifecycle has started or whether the Negotiation exists, and before anything is
+   * written.
+   */
+  private void refuseAnUnknownState(
+      String negotiationId, Set<Resource> resourcesToUpdate, String state) {
+    if (resourcesToUpdate.isEmpty()
+        && lifecycleDescriptions.activeResourceDefinition().state(state).isEmpty()) {
+      throw new IllegalArgumentException("Unknown Resource State: " + state);
+    }
+    for (Resource resource : resourcesToUpdate) {
+      LifecycleRef link = new LifecycleRef.ResourceLifecycle(negotiationId, resource.getSourceId());
+      if (lifecycleDescriptions.statePinnedOrActive(link, state).isEmpty()) {
+        throw new IllegalArgumentException("Unknown Resource State: " + state);
+      }
     }
   }
 

@@ -52,6 +52,20 @@ public interface LifecycleDescriptions {
   Optional<Description> eventPinnedOrActive(LifecycleRef lifecycle, String event);
 
   /**
+   * The State of this name in the Definition Version a State named for this Lifecycle is checked
+   * against: its pinned version, or the active version of its Definition Scope when the link has no
+   * pin or the ids name nothing.
+   *
+   * <p>It never fails for a missing pin or row, so a caller can refuse a State name nothing
+   * declares before it checks who is asking or whether the Lifecycle has started.
+   *
+   * @return empty if that version declares no State of this name
+   * @throws LifecycleConfigurationException if the fallback needs Definition Resolution and it
+   *     cannot name the active version
+   */
+  Optional<Description> statePinnedOrActive(LifecycleRef lifecycle, String state);
+
+  /**
    * The State of this name as the Lifecycle's pinned Definition Version declares it.
    *
    * @return empty if that version declares no State of this name
@@ -75,6 +89,16 @@ public interface LifecycleDescriptions {
    *     its rows do not form a graph
    */
   DefinitionDescription activeResourceDefinition();
+
+  /**
+   * The Negotiation Lifecycle that new work runs: the active version of the Negotiation Definition
+   * Scope, the version every new Negotiation pins. Like {@link #activeResourceDefinition()}, only a
+   * caller that names no Lifecycle reads it.
+   *
+   * @throws LifecycleConfigurationException if Definition Resolution cannot name that version, or
+   *     its rows do not form a graph
+   */
+  DefinitionDescription activeNegotiationDefinition();
 
   /** One Lifecycle's pinned Definition Version, from {@link #pinnedVersion}. */
   interface PinnedVersion {
@@ -112,19 +136,30 @@ public interface LifecycleDescriptions {
    * One Definition Version as people see it.
    *
    * @param states every State it declares, Legacy States included, lowest Progress Order first
+   * @param events every Event it declares, whether or not it sits on a Transition, in declaration
+   *     order
    * @param transitions every Transition, in no promised order
    */
   record DefinitionDescription(
-      String initialState, List<StateDescription> states, List<TransitionDescription> transitions) {
+      String initialState,
+      List<StateDescription> states,
+      List<Description> events,
+      List<TransitionDescription> transitions) {
 
     public DefinitionDescription {
       states = List.copyOf(states);
+      events = List.copyOf(events);
       transitions = List.copyOf(transitions);
     }
 
     /** The State of this name, empty if this version declares none. */
     public Optional<StateDescription> state(String name) {
       return states.stream().filter(state -> state.name().equals(name)).findFirst();
+    }
+
+    /** The Event of this name, empty if this version declares none. */
+    public Optional<Description> event(String name) {
+      return events.stream().filter(event -> event.name().equals(name)).findFirst();
     }
   }
 }

@@ -1,6 +1,5 @@
 package eu.bbmri_eric.negotiator.governance.resource.dto;
 
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
 import java.io.Serializable;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,7 +11,7 @@ import org.springframework.hateoas.server.core.Relation;
 @NoArgsConstructor
 @Relation(collectionRelation = "events", itemRelation = "event")
 public class ResourceEventMetadataDto implements Serializable {
-  private NegotiationResourceEvent value;
+  private String value;
   private String label;
   private String description;
 }

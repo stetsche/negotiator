@@ -92,6 +92,9 @@ public interface LifecycleDefinitions {
    */
   List<StateDescription> states(long definitionVersionId);
 
+  /** Every Event of one Definition Version, in declaration order. */
+  List<Description> events(long definitionVersionId);
+
   /** Whether any Negotiation-scope Definition Version declares a State of this name. */
   boolean anyNegotiationVersionDeclaresState(String name);
 }

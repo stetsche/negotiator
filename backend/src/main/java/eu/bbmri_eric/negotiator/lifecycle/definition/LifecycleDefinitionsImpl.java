@@ -105,6 +105,14 @@ class LifecycleDefinitionsImpl implements LifecycleDefinitions {
         .toList();
   }
 
+  /** The rows come ordered by id, which is declaration order. */
+  @Override
+  public List<Description> events(long definitionVersionId) {
+    return events.findByLifecycleDefinitionIdOrderById(definitionVersionId).stream()
+        .map(event -> new Description(event.getName(), event.getLabel(), event.getDescription()))
+        .toList();
+  }
+
   @Override
   public boolean anyNegotiationVersionDeclaresState(String name) {
     return states.existsByNameAndLifecycleDefinitionScope(name, DefinitionScope.NEGOTIATION);

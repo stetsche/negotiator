@@ -213,4 +213,84 @@ class LifecycleDescriptionsIntegrationTest {
             new TransitionDescription(
                 "REPRESENTATIVE_CONTACTED", "STEP_AWAY", "RESOURCE_UNAVAILABLE"));
   }
+
+  @Test
+  @DisplayName("the active Resource version lists every Event it declares, OVERRIDE included")
+  void activeResourceDefinition_listsEveryDeclaredEvent() {
+    var definition = descriptions.activeResourceDefinition();
+
+    assertThat(definition.events())
+        .extracting(Description::name)
+        .hasSize(12)
+        .contains("CONTACT", "OVERRIDE")
+        .doesNotContain("RETURN_FOR_RESUBMISSION");
+    assertThat(definition.event("OVERRIDE"))
+        .contains(
+            new Description(
+                "OVERRIDE",
+                "Override current state",
+                "Override current state, ignoring state machine guards"));
+    assertThat(definition.event("override")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the active Negotiation version lists every State and Event it declares")
+  void activeNegotiationDefinition_listsEveryStateAndEvent() {
+    var definition = descriptions.activeNegotiationDefinition();
+
+    assertThat(definition.initialState()).isEqualTo("SUBMITTED");
+    assertThat(definition.states())
+        .extracting(StateDescription::name)
+        .containsExactly(
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "DECLINED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "CONCLUDED",
+            "ABANDONED");
+    assertThat(definition.events())
+        .extracting(Description::name)
+        .containsExactlyInAnyOrder(
+            "SUBMIT",
+            "APPROVE",
+            "DECLINE",
+            "PAUSE",
+            "UNPAUSE",
+            "ABANDON",
+            "CONCLUDE",
+            "AUTO_CONCLUDE");
+    assertThat(definition.transitions())
+        .contains(new TransitionDescription("IN_PROGRESS", "AUTO_CONCLUDE", "CONCLUDED"));
+  }
+
+  @Test
+  @DisplayName("a State name is checked against the pin, else the active version of its scope")
+  void statePinnedOrActive_readsThePinElseTheActiveVersion() {
+    assertThat(
+            descriptions.statePinnedOrActive(
+                LifecycleRef.resource(RUNNING, PINNED_RESOURCE), "RESOURCE_AVAILABLE"))
+        .map(Description::label)
+        .contains("Resource Available");
+    assertThat(
+            descriptions.statePinnedOrActive(
+                LifecycleRef.resource(RUNNING, PINNED_RESOURCE), "NOT_A_STATE"))
+        .isEmpty();
+    assertThat(
+            descriptions.statePinnedOrActive(
+                LifecycleRef.resource(UNDER_REVIEW, UNPINNED_RESOURCE), "RESOURCE_AVAILABLE"))
+        .map(Description::label)
+        .contains("Resource Available");
+    assertThat(
+            descriptions.statePinnedOrActive(
+                LifecycleRef.resource("no-such", "no:such:resource"), "SUBMITTED"))
+        .map(Description::label)
+        .contains("Submitted");
+    assertThat(
+            descriptions.statePinnedOrActive(
+                LifecycleRef.resource(RUNNING, PINNED_RESOURCE), "IN_PROGRESS"))
+        .as("a Negotiation State is not a Resource State")
+        .isEmpty();
+  }
 }
