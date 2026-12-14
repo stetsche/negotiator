@@ -22,7 +22,6 @@ import eu.bbmri_eric.negotiator.negotiation.NegotiationUpdatedEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewNegotiationEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewResourcesAddedEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.ResourceStateChangeListener;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.post.NewPostEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
@@ -54,8 +53,6 @@ class WebhookEventListenerIntegrationTest {
   @Autowired private ApplicationEventPublisher eventPublisher;
 
   @MockitoBean private EmailService emailService;
-
-  @MockitoBean private ResourceStateChangeListener resourceStateChangeListener;
 
   @BeforeEach
   void setUp() {

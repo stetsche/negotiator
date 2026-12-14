@@ -140,18 +140,11 @@ class LifecycleContextAssembler {
   }
 
   /**
-   * The Negotiation's own Definition Version Pin, refused when absent, for the same reason as a
-   * Resource's.
+   * The Negotiation's own Definition Version Pin. The column is {@code NOT NULL}, so it is always
+   * there.
    */
   private static long pinOf(Negotiation negotiation) {
-    Long pin = negotiation.getLifecycleDefinitionId();
-    if (pin == null) {
-      throw new UnstartedLifecycleException(
-          ("Negotiation %s carries no Definition Version Pin, so there is no graph to judge a move"
-                  + " against. It predates the pin and has not been backfilled.")
-              .formatted(negotiation.getId()));
-    }
-    return pin;
+    return negotiation.getLifecycleDefinitionId();
   }
 
   /**

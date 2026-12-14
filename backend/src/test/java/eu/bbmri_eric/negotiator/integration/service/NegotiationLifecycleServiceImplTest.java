@@ -34,10 +34,8 @@ import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
 import eu.bbmri_eric.negotiator.negotiation.request.RequestRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleRecord;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleServiceImpl;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceLifecycleRecord;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import eu.bbmri_eric.negotiator.post.Post;
 import eu.bbmri_eric.negotiator.post.PostRepository;
@@ -50,7 +48,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,26 +81,25 @@ public class NegotiationLifecycleServiceImplTest {
   @Autowired private TransactionTemplate transactionTemplate;
 
   void checkNegotiationResourceRecordPresenceWithAssignedState(
-      String negotiationId, NegotiationResourceState negotiationResourceState) {
+      String negotiationId, String negotiationResourceState) {
     Negotiation negotiation = negotiationRepository.findDetailedById(negotiationId).get();
     Set<NegotiationResourceLifecycleRecord> records =
         negotiation.getNegotiationResourceLifecycleRecords();
-    Assertions.assertNotNull(
+    assertTrue(
         records.stream()
-            .filter(
+            .anyMatch(
                 r ->
                     lifecycleReferences
                         .state(r.getStateId())
                         .name()
-                        .equals(negotiationResourceState.name()))
-            .findFirst());
+                        .equals(negotiationResourceState)));
   }
 
   @Test
   @Transactional
   void getState_createNegotiation_isSubmitted() throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
-    assertEquals(NegotiationState.SUBMITTED, NegotiationState.valueOf(negotiationDTO.getStatus()));
+    assertEquals("SUBMITTED", negotiationDTO.getStatus());
   }
 
   @Test
@@ -141,9 +137,7 @@ public class NegotiationLifecycleServiceImplTest {
     assertEquals(
         "IN_PROGRESS", negotiationLifecycleService.sendEvent(negotiationDTO.getId(), "APPROVE"));
     assertEquals(
-        NegotiationState.IN_PROGRESS,
-        NegotiationState.valueOf(
-            negotiationService.findById(negotiationDTO.getId(), false).getStatus()));
+        "IN_PROGRESS", negotiationService.findById(negotiationDTO.getId(), false).getStatus());
     List<NegotiationStateChangeEvent> publishedEvents =
         events.stream(NegotiationStateChangeEvent.class).toList();
     assertThat(publishedEvents).hasSize(1);
@@ -219,9 +213,7 @@ public class NegotiationLifecycleServiceImplTest {
             negotiationLifecycleService.sendEvent(
                 negotiationDTO.getId(), "ABANDON", "not acceptable"));
     assertEquals(
-        NegotiationState.SUBMITTED,
-        NegotiationState.valueOf(
-            negotiationService.findById(negotiationDTO.getId(), false).getStatus()));
+        "SUBMITTED", negotiationService.findById(negotiationDTO.getId(), false).getStatus());
   }
 
   /** Not {@code @Transactional}, so the refusal's rollback is what the Post count reads. */
@@ -248,9 +240,7 @@ public class NegotiationLifecycleServiceImplTest {
     NegotiationDTO negotiationDTO = saveNegotiation(true);
     assertFalse(negotiationService.findById(negotiationDTO.getId(), false).isPrivatePostsEnabled());
     assertFalse(negotiationService.findById(negotiationDTO.getId(), false).isPublicPostsEnabled());
-    assertEquals(
-        negotiationService.findById(negotiationDTO.getId(), false).getStatus(),
-        NegotiationState.DRAFT.getValue());
+    assertEquals(negotiationService.findById(negotiationDTO.getId(), false).getStatus(), "DRAFT");
     assertEquals(
         "SUBMITTED", negotiationLifecycleService.sendEvent(negotiationDTO.getId(), "SUBMIT"));
     assertTrue(negotiationService.findById(negotiationDTO.getId(), false).isPublicPostsEnabled());
@@ -265,8 +255,7 @@ public class NegotiationLifecycleServiceImplTest {
     assertThat(publishedEvent.getEvent()).isEqualTo("SUBMIT");
     assertThat(publishedEvent.getPostId()).isNull();
     assertEquals(
-        negotiationService.findById(negotiationDTO.getId(), false).getStatus(),
-        NegotiationState.SUBMITTED.getValue());
+        negotiationService.findById(negotiationDTO.getId(), false).getStatus(), "SUBMITTED");
   }
 
   @Test
@@ -310,10 +299,7 @@ public class NegotiationLifecycleServiceImplTest {
         history.stream()
             .anyMatch(
                 record ->
-                    lifecycleReferences
-                        .state(record.getStateId())
-                        .name()
-                        .equals(NegotiationState.IN_PROGRESS.name())));
+                    lifecycleReferences.state(record.getStateId()).name().equals("IN_PROGRESS")));
   }
 
   @Test
@@ -363,7 +349,7 @@ public class NegotiationLifecycleServiceImplTest {
     transactionTemplate.executeWithoutResult(
         status ->
             checkNegotiationResourceRecordPresenceWithAssignedState(
-                negotiationDTO.getId(), NegotiationResourceState.CHECKING_AVAILABILITY));
+                negotiationDTO.getId(), "CHECKING_AVAILABILITY"));
   }
 
   @Test
@@ -445,9 +431,7 @@ public class NegotiationLifecycleServiceImplTest {
             negotiationLifecycleService.sendEvent(
                 negotiationDTO.getId(), "APPROVE", "not acceptable"));
     assertEquals(
-        NegotiationState.SUBMITTED,
-        NegotiationState.valueOf(
-            negotiationService.findById(negotiationDTO.getId(), false).getStatus()));
+        "SUBMITTED", negotiationService.findById(negotiationDTO.getId(), false).getStatus());
   }
 
   @Test
@@ -582,7 +566,7 @@ public class NegotiationLifecycleServiceImplTest {
   @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
   void successfulNegotiation_2finishedResources_closedAutomatically() throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
-    assertEquals(NegotiationState.SUBMITTED, NegotiationState.valueOf(negotiationDTO.getStatus()));
+    assertEquals("SUBMITTED", negotiationDTO.getStatus());
     negotiationLifecycleService.sendEvent(negotiationDTO.getId(), "APPROVE");
 
     // Wait for the approval handler to complete
@@ -603,7 +587,7 @@ public class NegotiationLifecycleServiceImplTest {
         negotiation.getId(),
         new UpdateResourcesDTO(
             resources.stream().map(ResourceWithStatusDTO::getId).collect(Collectors.toList()),
-            NegotiationResourceState.RESOURCE_MADE_AVAILABLE.name()));
+            "RESOURCE_MADE_AVAILABLE"));
     assertThat(resources).hasSize(2);
 
     // Wait for the resource state update handler to complete
@@ -614,10 +598,7 @@ public class NegotiationLifecycleServiceImplTest {
               List<ResourceViewDTO> foundResources =
                   resourceRepository.findByNegotiation(negotiation.getId());
               foundResources.forEach(
-                  resource ->
-                      assertEquals(
-                          NegotiationResourceState.RESOURCE_MADE_AVAILABLE.name(),
-                          resource.getCurrentState()));
+                  resource -> assertEquals("RESOURCE_MADE_AVAILABLE", resource.getCurrentState()));
             });
 
     // Wait for the automatic negotiation closure handler to complete

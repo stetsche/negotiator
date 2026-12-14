@@ -3,7 +3,6 @@ package eu.bbmri_eric.negotiator.notification.internal;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -110,17 +109,12 @@ class NegotiationSubmissionHandlerTest {
     when(personRepository.findAllByAdminIsTrue()).thenReturn(List.of(admin));
 
     // Test various state changes
-    List<NegotiationState> nonSubmittedStates =
-        Arrays.asList(
-            NegotiationState.IN_PROGRESS,
-            NegotiationState.APPROVED,
-            NegotiationState.DECLINED,
-            NegotiationState.ABANDONED);
+    List<String> nonSubmittedStates =
+        Arrays.asList("IN_PROGRESS", "APPROVED", "DECLINED", "ABANDONED");
 
-    for (NegotiationState state : nonSubmittedStates) {
+    for (String state : nonSubmittedStates) {
       NegotiationStateChangeEvent event =
-          new NegotiationStateChangeEvent(
-              this, negotiationId, "SUBMITTED", state.name(), "APPROVE", null);
+          new NegotiationStateChangeEvent(this, negotiationId, "SUBMITTED", state, "APPROVE", null);
 
       // When
       handler.notify(event);
