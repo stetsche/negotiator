@@ -1,9 +1,9 @@
 package eu.bbmri_eric.negotiator.notification.internal;
 
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
 import eu.bbmri_eric.negotiator.user.Person;
@@ -64,8 +64,8 @@ class PendingNegotiationReminderHandler
     Set<Person> representatives = new HashSet<>();
 
     for (Resource resource : negotiation.getResources()) {
-      if (negotiation.getCurrentStateForResource(resource.getSourceId())
-          == NegotiationResourceState.REPRESENTATIVE_CONTACTED) {
+      if (WellKnownResourceStates.REPRESENTATIVE_CONTACTED.equals(
+          negotiation.getCurrentStateForResource(resource.getSourceId()))) {
         representatives.addAll(resource.getRepresentatives());
       }
     }

@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.governance.resource;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +31,6 @@ import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
 import jakarta.transaction.Transactional;
@@ -223,9 +223,8 @@ public class ResourceControllerTests {
   @Transactional
   void getAllResources_approvedNegotiation_resourceContainsLifecycleLinks() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
-    negotiation.setStateForResource(
-        negotiation.getResources().iterator().next().getSourceId(),
-        NegotiationResourceState.REPRESENTATIVE_CONTACTED);
+    Resource resource = negotiation.getResources().iterator().next();
+    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
     negotiationRepository.save(negotiation);
     mockMvc
         .perform(
@@ -235,6 +234,11 @@ public class ResourceControllerTests {
         .andExpect(jsonPath("$._links").isNotEmpty())
         .andExpect(jsonPath("$._embedded.resources[0].id").isNumber())
         .andExpect(jsonPath("$._embedded.resources[0].currentState").isString())
+        .andExpect(
+            jsonPath(
+                    "$._embedded.resources[?(@.sourceId == '%s')].currentState"
+                        .formatted(resource.getSourceId()))
+                .value(hasItem("REPRESENTATIVE_CONTACTED")))
         .andExpect(jsonPath("$._embedded.resources[0].sourceId").isString())
         .andExpect(jsonPath("$._embedded.resources[0].name").isString())
         .andExpect(jsonPath("$._embedded.resources[0].description").isString())
@@ -256,8 +260,7 @@ public class ResourceControllerTests {
   void getAllResources_approvedNegotiation_resourceContainsAllLinks() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(
-        resource.getSourceId(), NegotiationResourceState.REPRESENTATIVE_CONTACTED);
+    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
     negotiationRepository.save(negotiation);
     mockMvc
         .perform(
@@ -285,7 +288,7 @@ public class ResourceControllerTests {
         informationRequirementService
             .createInformationRequirement(
                 new InformationRequirementCreateDTO(
-                    1L, NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY))
+                    1L, NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name()))
             .getId();
     String payload =
         """

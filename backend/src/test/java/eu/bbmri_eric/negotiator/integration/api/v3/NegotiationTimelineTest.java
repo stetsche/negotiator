@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
 import jakarta.transaction.Transactional;
@@ -61,8 +60,7 @@ class NegotiationTimelineTest {
             .orElseThrow(() -> new EntityNotFoundException("Negotiation not found"));
     assertFalse(negotiation.getNegotiationResourceLifecycleRecords().isEmpty());
     negotiation.setStateForResource(
-        negotiation.getResources().stream().findFirst().get().getSourceId(),
-        NegotiationResourceState.RESOURCE_AVAILABLE);
+        negotiation.getResources().stream().findFirst().get().getSourceId(), "RESOURCE_AVAILABLE");
     assertFalse(negotiation.getLifecycleHistory().isEmpty());
 
     // Act & Assert: Perform the request and verify the response
@@ -82,6 +80,37 @@ class NegotiationTimelineTest {
             jsonPath("$._embedded.timelineEvents[1].text")
                 .value(
                     "TheResearcher changed the status of biobank:1:collection:1 to Resource Available"));
+  }
+
+  /**
+   * The timeline leaves out the two Resource States that Spawn writes, because they record that the
+   * system looked for a representative, not that anybody acted. It shows every other State a
+   * Resource enters.
+   */
+  @Test
+  @WithUserDetails("TheResearcher")
+  @Transactional
+  void getTimeline_statesWrittenBySpawn_areNotRendered() throws Exception {
+    Negotiation negotiation =
+        negotiationRepository
+            .findById("negotiation-1")
+            .orElseThrow(() -> new EntityNotFoundException("Negotiation not found"));
+    String sourceId = negotiation.getResources().stream().findFirst().get().getSourceId();
+    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_CONTACTED");
+    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_UNREACHABLE");
+    negotiation.setStateForResource(sourceId, "CHECKING_AVAILABILITY");
+
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/negotiations/negotiation-1/timeline"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$._embedded.timelineEvents.length()").value(2))
+        .andExpect(
+            jsonPath("$._embedded.timelineEvents[0].text")
+                .value("admin changed the status of the Negotiation to In Progress"))
+        .andExpect(
+            jsonPath("$._embedded.timelineEvents[1].text")
+                .value(
+                    "TheResearcher changed the status of biobank:1:collection:1 to Checking Availability"));
   }
 
   @Test

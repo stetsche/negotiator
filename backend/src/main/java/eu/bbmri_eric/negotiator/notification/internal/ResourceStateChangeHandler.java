@@ -3,6 +3,7 @@ package eu.bbmri_eric.negotiator.notification.internal;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -18,11 +19,15 @@ public class ResourceStateChangeHandler implements NotificationStrategy<Resource
       "Resource %s had a change of status in your request %s, from %s to %s";
   private final NegotiationRepository negotiationRepository;
   private final NotificationService notificationService;
+  private final EnumBackedLifecycleCatalog lifecycleCatalog;
 
   public ResourceStateChangeHandler(
-      NegotiationRepository negotiationRepository, NotificationService notificationService) {
+      NegotiationRepository negotiationRepository,
+      NotificationService notificationService,
+      EnumBackedLifecycleCatalog lifecycleCatalog) {
     this.negotiationRepository = negotiationRepository;
     this.notificationService = notificationService;
+    this.lifecycleCatalog = lifecycleCatalog;
   }
 
   @Override
@@ -44,8 +49,15 @@ public class ResourceStateChangeHandler implements NotificationStrategy<Resource
             BODY.formatted(
                 event.getResourceId(),
                 negotiation.getTitle(),
-                event.getFromState().getLabel(),
-                event.getToState().getLabel()),
+                stateLabel(event.getFromState()),
+                stateLabel(event.getToState())),
             event.getNegotiationId()));
+  }
+
+  private String stateLabel(String stateName) {
+    return lifecycleCatalog.label(
+        EnumBackedLifecycleCatalog.Scope.RESOURCE,
+        EnumBackedLifecycleCatalog.Element.STATE,
+        stateName);
   }
 }

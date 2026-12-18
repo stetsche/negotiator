@@ -6,7 +6,6 @@ import static org.mockito.Mockito.lenient;
 
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
@@ -17,6 +16,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,13 +59,7 @@ class NegotiationStatusChangeHandlerTest {
     // Given
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
-        new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.DRAFT,
-            NegotiationState.SUBMITTED,
-            NegotiationEvent.SUBMIT,
-            null);
+        new NegotiationStateChangeEvent(this, negotiationId, "DRAFT", "SUBMITTED", "SUBMIT", null);
 
     when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
 
@@ -91,12 +86,7 @@ class NegotiationStatusChangeHandlerTest {
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.SUBMITTED,
-            NegotiationState.IN_PROGRESS,
-            NegotiationEvent.APPROVE,
-            null);
+            this, negotiationId, "SUBMITTED", "IN_PROGRESS", "APPROVE", null);
 
     when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
 
@@ -122,12 +112,7 @@ class NegotiationStatusChangeHandlerTest {
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.IN_PROGRESS,
-            NegotiationState.DECLINED,
-            NegotiationEvent.DECLINE,
-            null);
+            this, negotiationId, "IN_PROGRESS", "DECLINED", "DECLINE", null);
 
     when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
 
@@ -153,12 +138,7 @@ class NegotiationStatusChangeHandlerTest {
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.IN_PROGRESS,
-            NegotiationState.ABANDONED,
-            NegotiationEvent.ABANDON,
-            null);
+            this, negotiationId, "IN_PROGRESS", "ABANDONED", "ABANDON", null);
 
     when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
 
@@ -183,13 +163,7 @@ class NegotiationStatusChangeHandlerTest {
     // Given
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
-        new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.DRAFT,
-            NegotiationState.SUBMITTED,
-            NegotiationEvent.SUBMIT,
-            null);
+        new NegotiationStateChangeEvent(this, negotiationId, "DRAFT", "SUBMITTED", "SUBMIT", null);
 
     when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.empty());
 
@@ -205,19 +179,37 @@ class NegotiationStatusChangeHandlerTest {
     // Given
     String negotiationId = "NEG-123";
     NegotiationStateChangeEvent event =
-        new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.DRAFT,
-            NegotiationState.DRAFT,
-            NegotiationEvent.SUBMIT,
-            null);
+        new NegotiationStateChangeEvent(this, negotiationId, "DRAFT", "DRAFT", "SUBMIT", null);
 
     // When
     handler.notify(event);
 
     // Then
     verify(notificationService, never()).createNotifications(any());
+  }
+
+  /**
+   * Every Negotiation State without a branch in the handler notifies nobody. The source lists the
+   * complement of the four branched States, so a newly added State joins this test automatically.
+   */
+  @ParameterizedTest
+  @EnumSource(
+      value = NegotiationState.class,
+      mode = EnumSource.Mode.EXCLUDE,
+      names = {"SUBMITTED", "IN_PROGRESS", "DECLINED", "ABANDONED"})
+  void notify_WhenStateHasNoBranch_NotifiesNobody(NegotiationState toState) {
+    // Given
+    String negotiationId = "NEG-123";
+    NegotiationStateChangeEvent event =
+        new NegotiationStateChangeEvent(
+            this, negotiationId, "SUBMITTED", toState.name(), "APPROVE", null);
+
+    // When
+    handler.notify(event);
+
+    // Then
+    verify(notificationService, never()).createNotifications(any());
+    verifyNoInteractions(negotiationRepository);
   }
 
   @Test
@@ -229,12 +221,7 @@ class NegotiationStatusChangeHandlerTest {
     // Test IN_PROGRESS message content
     NegotiationStateChangeEvent inProgressEvent =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.SUBMITTED,
-            NegotiationState.IN_PROGRESS,
-            NegotiationEvent.APPROVE,
-            null);
+            this, negotiationId, "SUBMITTED", "IN_PROGRESS", "APPROVE", null);
     handler.notify(inProgressEvent);
 
     ArgumentCaptor<NotificationCreateDTO> captor =
@@ -251,12 +238,7 @@ class NegotiationStatusChangeHandlerTest {
     // Test DECLINED message content
     NegotiationStateChangeEvent declinedEvent =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.IN_PROGRESS,
-            NegotiationState.DECLINED,
-            NegotiationEvent.DECLINE,
-            null);
+            this, negotiationId, "IN_PROGRESS", "DECLINED", "DECLINE", null);
     handler.notify(declinedEvent);
 
     verify(notificationService, times(1)).createNotifications(captor.capture());
@@ -270,12 +252,7 @@ class NegotiationStatusChangeHandlerTest {
     // Test ABANDONED message content
     NegotiationStateChangeEvent abandonedEvent =
         new NegotiationStateChangeEvent(
-            this,
-            negotiationId,
-            NegotiationState.IN_PROGRESS,
-            NegotiationState.ABANDONED,
-            NegotiationEvent.ABANDON,
-            null);
+            this, negotiationId, "IN_PROGRESS", "ABANDONED", "ABANDON", null);
     handler.notify(abandonedEvent);
 
     verify(notificationService, times(1)).createNotifications(captor.capture());

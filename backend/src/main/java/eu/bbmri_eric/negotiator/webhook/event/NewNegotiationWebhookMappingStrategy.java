@@ -1,8 +1,8 @@
 package eu.bbmri_eric.negotiator.webhook.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.negotiation.NewNegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -19,11 +19,12 @@ class NewNegotiationWebhookMappingStrategy implements WebhookMappingStrategy<New
   @Override
   public Optional<WebhookPayloadEnvelope<?>> map(
       NewNegotiationEvent event, ObjectMapper objectMapper) {
-    if (event.getCurrentState() == NegotiationState.DRAFT) {
+    String currentState = event.getCurrentState();
+    if (WellKnownNegotiationStates.DRAFT.equals(currentState)) {
       return Optional.empty();
     }
     NegotiationAddedWebhookEvent payload =
-        new NegotiationAddedWebhookEvent(event.getNegotiationId(), event.getCurrentState());
+        new NegotiationAddedWebhookEvent(event.getNegotiationId(), currentState);
     return Optional.of(
         new WebhookPayloadEnvelope<>(
             WebhookEventType.NEGOTIATION_ADDED,

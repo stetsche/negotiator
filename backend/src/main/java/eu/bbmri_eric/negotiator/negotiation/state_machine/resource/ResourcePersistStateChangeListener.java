@@ -61,14 +61,14 @@ public class ResourcePersistStateChangeListener
       Transition<String, String> transition,
       Negotiation negotiation,
       String resourceId) {
-    NegotiationResourceState fromState = negotiation.getCurrentStateForResource(resourceId);
-    negotiation.setStateForResource(resourceId, NegotiationResourceState.valueOf(state.getId()));
-    NegotiationResourceState toState = negotiation.getCurrentStateForResource(resourceId);
-    NegotiationResourceEvent resourceEvent =
+    String fromState = negotiation.getCurrentStateForResource(resourceId);
+    negotiation.setStateForResource(resourceId, state.getId());
+    String toState = negotiation.getCurrentStateForResource(resourceId);
+    String resourceEvent =
         Optional.ofNullable(transition)
             .map(Transition::getTrigger)
             .map(Trigger::getEvent)
-            .map(NegotiationResourceEvent::valueOf)
+            .map(event -> NegotiationResourceEvent.valueOf(event).name())
             .orElse(null);
     eventPublisher.publishEvent(
         new ResourceStateChangeEvent(

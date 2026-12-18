@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import eu.bbmri_eric.negotiator.email.EmailService;
@@ -19,12 +21,8 @@ import eu.bbmri_eric.negotiator.integration.api.WebhookSslTestConfig;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationUpdatedEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewNegotiationEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewResourcesAddedEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.ResourceStateChangeListener;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.post.NewPostEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
@@ -76,12 +74,7 @@ class WebhookEventListenerIntegrationTest {
 
     eventPublisher.publishEvent(
         new NegotiationStateChangeEvent(
-            this,
-            "negotiation-1",
-            NegotiationState.SUBMITTED,
-            NegotiationState.IN_PROGRESS,
-            NegotiationEvent.APPROVE,
-            null));
+            this, "negotiation-1", "SUBMITTED", "IN_PROGRESS", "APPROVE", null));
 
     await()
         .atMost(Duration.ofSeconds(5))
@@ -101,6 +94,17 @@ class WebhookEventListenerIntegrationTest {
                       .withRequestBody(matchingJsonPath("$.data.fromState", equalTo("SUBMITTED")))
                       .withRequestBody(matchingJsonPath("$.data.toState", equalTo("IN_PROGRESS")))
                       .withRequestBody(matchingJsonPath("$.data.event", equalTo("APPROVE"))));
+              assertDeliveredData(
+                  "/negotiation-one",
+                  """
+                  {
+                    "negotiationId": "negotiation-1",
+                    "fromState": "SUBMITTED",
+                    "toState": "IN_PROGRESS",
+                    "event": "APPROVE",
+                    "postId": null
+                  }
+                  """);
               wireMockServer.verify(
                   1,
                   postRequestedFor(urlEqualTo("/negotiation-two"))
@@ -128,12 +132,7 @@ class WebhookEventListenerIntegrationTest {
 
     eventPublisher.publishEvent(
         new NegotiationStateChangeEvent(
-            this,
-            "negotiation-1",
-            NegotiationState.DRAFT,
-            NegotiationState.SUBMITTED,
-            NegotiationEvent.SUBMIT,
-            null));
+            this, "negotiation-1", "DRAFT", "SUBMITTED", "SUBMIT", null));
 
     await()
         .atMost(Duration.ofSeconds(5))
@@ -151,6 +150,14 @@ class WebhookEventListenerIntegrationTest {
                           matchingJsonPath("$.data.negotiationId", equalTo("negotiation-1")))
                       .withRequestBody(
                           matchingJsonPath("$.data.currentState", equalTo("SUBMITTED"))));
+              assertDeliveredData(
+                  "/negotiation-add-one",
+                  """
+                  {
+                    "negotiationId": "negotiation-1",
+                    "currentState": "SUBMITTED"
+                  }
+                  """);
               wireMockServer.verify(
                   1,
                   postRequestedFor(urlEqualTo("/negotiation-add-two"))
@@ -182,9 +189,9 @@ class WebhookEventListenerIntegrationTest {
             this,
             "negotiation-2",
             "resource-1",
-            NegotiationResourceState.SUBMITTED,
-            NegotiationResourceState.RESOURCE_AVAILABLE,
-            NegotiationResourceEvent.MARK_AS_AVAILABLE));
+            "SUBMITTED",
+            "RESOURCE_AVAILABLE",
+            "MARK_AS_AVAILABLE"));
 
     await()
         .atMost(Duration.ofSeconds(5))
@@ -207,6 +214,17 @@ class WebhookEventListenerIntegrationTest {
                           matchingJsonPath("$.data.toState", equalTo("RESOURCE_AVAILABLE")))
                       .withRequestBody(
                           matchingJsonPath("$.data.event", equalTo("MARK_AS_AVAILABLE"))));
+              assertDeliveredData(
+                  "/resource-one",
+                  """
+                  {
+                    "negotiationId": "negotiation-2",
+                    "resourceId": "resource-1",
+                    "fromState": "SUBMITTED",
+                    "toState": "RESOURCE_AVAILABLE",
+                    "event": "MARK_AS_AVAILABLE"
+                  }
+                  """);
               wireMockServer.verify(
                   1,
                   postRequestedFor(urlEqualTo("/resource-two"))
@@ -275,8 +293,7 @@ class WebhookEventListenerIntegrationTest {
     wireMockServer.stubFor(post(urlEqualTo("/new-negotiation-one")));
     wireMockServer.stubFor(post(urlEqualTo("/new-negotiation-two")));
 
-    eventPublisher.publishEvent(
-        new NewNegotiationEvent(this, "negotiation-4", NegotiationState.SUBMITTED));
+    eventPublisher.publishEvent(new NewNegotiationEvent(this, "negotiation-4", "SUBMITTED"));
 
     await()
         .atMost(Duration.ofSeconds(5))
@@ -294,6 +311,14 @@ class WebhookEventListenerIntegrationTest {
                           matchingJsonPath("$.data.negotiationId", equalTo("negotiation-4")))
                       .withRequestBody(
                           matchingJsonPath("$.data.currentState", equalTo("SUBMITTED"))));
+              assertDeliveredData(
+                  "/new-negotiation-one",
+                  """
+                  {
+                    "negotiationId": "negotiation-4",
+                    "currentState": "SUBMITTED"
+                  }
+                  """);
               wireMockServer.verify(
                   1,
                   postRequestedFor(urlEqualTo("/new-negotiation-two"))
@@ -319,8 +344,7 @@ class WebhookEventListenerIntegrationTest {
     wireMockServer.stubFor(post(urlEqualTo("/new-negotiation-draft-one")));
     wireMockServer.stubFor(post(urlEqualTo("/new-negotiation-draft-two")));
 
-    eventPublisher.publishEvent(
-        new NewNegotiationEvent(this, "negotiation-7", NegotiationState.DRAFT));
+    eventPublisher.publishEvent(new NewNegotiationEvent(this, "negotiation-7", "DRAFT"));
 
     await()
         .atMost(Duration.ofSeconds(5))
@@ -482,6 +506,24 @@ class WebhookEventListenerIntegrationTest {
                           matchingJsonPath("$.data.negotiationId", equalTo(negotiationId))));
               wireMockServer.verify(0, postRequestedFor(urlEqualTo(pathInactive)));
             });
+  }
+
+  /**
+   * Asserts the whole {@code data} object delivered to one subscriber. Comparing the whole object
+   * means a renamed, dropped or added field fails here, and so does a State or Event that is not a
+   * JSON string.
+   */
+  private void assertDeliveredData(String url, String expectedDataJson) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    var serveEvents =
+        wireMockServer.getAllServeEvents().stream()
+            .filter(event -> event.getRequest().getUrl().equals(url))
+            .toList();
+
+    assertEquals(1, serveEvents.size());
+    JsonNode delivered =
+        objectMapper.readTree(serveEvents.get(0).getRequest().getBodyAsString()).get("data");
+    assertEquals(objectMapper.readTree(expectedDataJson), delivered);
   }
 
   private Webhook createWebhook(String url, boolean active) {

@@ -1,10 +1,12 @@
 package eu.bbmri_eric.negotiator.negotiation;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -38,9 +40,7 @@ import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationUpdateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
 import eu.bbmri_eric.negotiator.negotiation.request.RequestRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.post.Post;
 import eu.bbmri_eric.negotiator.post.PostRepository;
 import eu.bbmri_eric.negotiator.user.Person;
@@ -179,6 +179,40 @@ public class NegotiationControllerTests {
     mockMvc
         .perform(MockMvcRequestBuilders.get("/v3/negotiations?sortOrder=UNK"))
         .andExpect(status().isBadRequest());
+  }
+
+  /**
+   * The status filter refuses a name no State carries with a 400. An unvalidated list of names
+   * would return an empty page instead, which reads as "no such Negotiations" rather than "no such
+   * status".
+   */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForAdministrator_whenUnknownStatus_badRequest() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/negotiations?status=NOT_A_STATE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status", is(400)))
+        .andExpect(jsonPath("$.title", is("Wrong request parameters")))
+        .andExpect(jsonPath("$.detail", startsWith("{status=")));
+  }
+
+  /** The same refusal on the per-user listing, which binds the same filter object. */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForUser_whenUnknownStatus_badRequest() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/users/101/negotiations?status=NOT_A_STATE"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /** The status filter accepts a known State name. */
+  @Test
+  @WithUserDetails("admin")
+  void getAllForAdministrator_whenKnownStatus_ok() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/v3/negotiations?status=IN_PROGRESS"))
+        .andExpect(status().isOk());
   }
 
   /** It tests that using an unknown param it returns 400 Bad Request */
@@ -1231,7 +1265,7 @@ public class NegotiationControllerTests {
         negotiationRepository.findById("negotiation-1").orElseThrow(TestAbortedException::new);
     negotiation.setResources(resources);
     for (Resource resource : resources) {
-      negotiation.setStateForResource(resource.getSourceId(), NegotiationResourceState.SUBMITTED);
+      negotiation.setStateForResource(resource.getSourceId(), "SUBMITTED");
     }
     negotiationRepository.save(negotiation);
     mockMvc
@@ -1307,14 +1341,22 @@ public class NegotiationControllerTests {
         .andExpect(status().isForbidden());
   }
 
+  /**
+   * Checks the whole response an API client sees for an unknown Event in a Negotiation Lifecycle
+   * URL path, not only its status code: an empty body and no content type.
+   */
   @Test
   @WithMockUser(authorities = "ROLE_ADMIN")
   void sendEvent_InvalidEvent_BadRequest() throws Exception {
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.put(
-                "%s/negotiation-1/lifecycle/NONE_EXISTING_VALUE".formatted(NEGOTIATIONS_URL)))
-        .andExpect(status().isBadRequest());
+    MvcResult result =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.put(
+                    "%s/negotiation-1/lifecycle/NONE_EXISTING_VALUE".formatted(NEGOTIATIONS_URL)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertEquals("", result.getResponse().getContentAsString());
+    assertNull(result.getResponse().getContentType());
   }
 
   @Test
@@ -1359,9 +1401,31 @@ public class NegotiationControllerTests {
     Assertions.assertEquals(numberOfPost + 1, posts.size());
   }
 
+  /**
+   * The same check as {@link #sendEvent_InvalidEvent_BadRequest}, for the Resource Lifecycle path.
+   */
   @Test
   @WithUserDetails("TheBiobanker")
   void sendEvent_InvalidResourceEvent_BadRequest() throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.put(
+                    "%s/negotiation-1/resources/biobank:1:collection:1/lifecycle/NONE_EXISTING_VALUE"
+                        .formatted(NEGOTIATIONS_URL)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertEquals("", result.getResponse().getContentAsString());
+    assertNull(result.getResponse().getContentType());
+  }
+
+  /**
+   * The Resource Lifecycle endpoint refuses an unknown Event before the Required Authority check,
+   * so a caller who is neither the creator nor a representative gets a 400, not a 403.
+   */
+  @Test
+  @WithMockNegotiatorUser(id = 102L)
+  void sendEvent_invalidResourceEventAndNoAuthority_refusesTheEventNotTheCaller() throws Exception {
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1426,7 +1490,7 @@ public class NegotiationControllerTests {
   void sendEvent_ResourceEventWithUnmetRequirement_ConflictUnmetRequirement() throws Exception {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
-        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT));
+        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT.name()));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1447,7 +1511,7 @@ public class NegotiationControllerTests {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
         new InformationRequirement(
-            accessForm, NegotiationResourceEvent.INDICATE_ACCESS_CONDITIONS));
+            accessForm, NegotiationResourceEvent.INDICATE_ACCESS_CONDITIONS.name()));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1464,7 +1528,7 @@ public class NegotiationControllerTests {
       throws Exception {
     AccessForm accessForm = accessFormRepository.findAll().get(0);
     informationRequirementRepository.saveAndFlush(
-        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT));
+        new InformationRequirement(accessForm, NegotiationResourceEvent.CONTACT.name()));
     mockMvc
         .perform(
             MockMvcRequestBuilders.put(
@@ -1506,7 +1570,7 @@ public class NegotiationControllerTests {
   void sendEvent_ResourceEventWhileNegotiationPaused_ConflictDomainStateConflict()
       throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").orElseThrow();
-    negotiation.setCurrentState(NegotiationState.PAUSED);
+    negotiation.setCurrentState("PAUSED");
     negotiationRepository.saveAndFlush(negotiation);
     mockMvc
         .perform(
@@ -1544,6 +1608,19 @@ public class NegotiationControllerTests {
                 .content(
                     new ObjectMapper().writeValueAsString(new UpdateResourcesDTO(List.of(1L)))))
         .andExpect(status().isNotFound());
+  }
+
+  /** Reading the body refuses an unknown Resource State name, before any update rule runs. */
+  @Test
+  @WithMockNegotiatorUser(id = 109L, authorities = "ROLE_ADMIN")
+  void addResources_unknownState_400() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.patch(
+                    "%s/%s/resources".formatted(NEGOTIATIONS_URL, "negotiation-1"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resourceIds\":[1],\"state\":\"NOT_A_STATE\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -1603,8 +1680,7 @@ public class NegotiationControllerTests {
   void addResources_resourcesAlreadyPresent_noChange() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setStateForResource(
-        negotiation.getResources().iterator().next().getSourceId(),
-        NegotiationResourceState.REPRESENTATIVE_UNREACHABLE);
+        negotiation.getResources().iterator().next().getSourceId(), "REPRESENTATIVE_UNREACHABLE");
     MvcResult result =
         mockMvc
             .perform(
@@ -1627,7 +1703,7 @@ public class NegotiationControllerTests {
     for (JsonNode resourceAsJson : resourcesAsJson) {
       assertEquals(
           negotiation.getCurrentStateForResource(resourceAsJson.get("sourceId").asText()),
-          NegotiationResourceState.valueOf(resourceAsJson.get("currentState").asText()));
+          resourceAsJson.get("currentState").asText());
     }
   }
 
@@ -1647,8 +1723,7 @@ public class NegotiationControllerTests {
   void addResources_newResource_leavesTheStateOfAResourceItDoesNotNameAlone() throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").get();
     Resource alreadyLinked = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(
-        alreadyLinked.getSourceId(), NegotiationResourceState.RESOURCE_MADE_AVAILABLE);
+    negotiation.setStateForResource(alreadyLinked.getSourceId(), "RESOURCE_MADE_AVAILABLE");
     Resource newResource =
         resourceRepository.findAll().stream()
             .filter(resource -> !negotiation.getResources().contains(resource))
@@ -1684,10 +1759,10 @@ public class NegotiationControllerTests {
       }
     }
     assertNotNull(added, "the Resource the request named should have been linked");
-    assertEquals(NegotiationResourceState.SUBMITTED.name(), currentStateOf(added));
+    assertEquals("SUBMITTED", currentStateOf(added));
     assertNotNull(untouched, "the Resource already linked should still be linked");
     assertEquals(
-        NegotiationResourceState.RESOURCE_MADE_AVAILABLE.name(),
+        "RESOURCE_MADE_AVAILABLE",
         currentStateOf(untouched),
         "adding a Resource must not clear the state of one it does not name");
   }
@@ -1708,7 +1783,7 @@ public class NegotiationControllerTests {
   @Transactional
   void addResources_presentResourcesWithStatusUpdate_statusChanged() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
-    NegotiationResourceState expectedState = NegotiationResourceState.RESOURCE_MADE_AVAILABLE;
+    String expectedState = "RESOURCE_MADE_AVAILABLE";
     List<Long> resourceIds = negotiation.getResources().stream().map(Resource::getId).toList();
     UpdateResourcesDTO updateResourcesDTO = new UpdateResourcesDTO(resourceIds, expectedState);
     MvcResult result =
@@ -1725,9 +1800,7 @@ public class NegotiationControllerTests {
     JsonNode response = new ObjectMapper().readTree(result.getResponse().getContentAsString());
     JsonNode resourcesAsJson = response.get("_embedded").get("resources");
     for (JsonNode resourceAsJson : resourcesAsJson) {
-      assertEquals(
-          expectedState,
-          NegotiationResourceState.valueOf(resourceAsJson.get("currentState").asText()));
+      assertEquals(expectedState, resourceAsJson.get("currentState").asText());
     }
   }
 
@@ -1761,7 +1834,7 @@ public class NegotiationControllerTests {
     UpdateResourcesDTO updateResourcesDTO =
         new UpdateResourcesDTO(
             resources.stream().map(Resource::getId).collect(Collectors.toList()),
-            NegotiationResourceState.RESOURCE_MADE_AVAILABLE);
+            "RESOURCE_MADE_AVAILABLE");
     mockMvc
         .perform(
             MockMvcRequestBuilders.patch(
@@ -1777,7 +1850,7 @@ public class NegotiationControllerTests {
   void addResources_draftStatus_userCanAddResources() throws Exception {
     // Get a negotiation created by TheResearcher and set it to DRAFT status
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_1_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
 
     // Get the initial count of resources
@@ -1813,6 +1886,32 @@ public class NegotiationControllerTests {
         initialResourceCount + newResources.size(),
         updatedNegotiation.getResources().size(),
         "Resources should be added to the negotiation");
+    newResources.forEach(
+        resource ->
+            assertNull(updatedNegotiation.getCurrentStateForResource(resource.getSourceId())));
+  }
+
+  @Test
+  @WithUserDetails("TheResearcher")
+  @Transactional
+  void addResources_nonDraftState_creatorCannotAddResources() throws Exception {
+    Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_1_ID).orElseThrow();
+    Resource newResource =
+        resourceRepository.findAll().stream()
+            .filter(resource -> !negotiation.getResources().contains(resource))
+            .findFirst()
+            .orElseThrow();
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.patch(
+                    "%s/%s/resources".formatted(NEGOTIATIONS_URL, negotiation.getId()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    new ObjectMapper()
+                        .writeValueAsString(new UpdateResourcesDTO(List.of(newResource.getId())))))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.detail", is("You are not allowed to perform this action")));
   }
 
   @Test
@@ -1821,7 +1920,7 @@ public class NegotiationControllerTests {
   void removeResource_draftStatus_multipleResources_userCanRemoveResource() throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -1849,7 +1948,7 @@ public class NegotiationControllerTests {
   void removeResource_draftStatus_multipleResources_adminCanRemoveResource() throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -1878,7 +1977,7 @@ public class NegotiationControllerTests {
       throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiation.addCollaborator(personRepository.findById(110L).get());
     negotiationRepository.saveAndFlush(negotiation);
 
@@ -1906,7 +2005,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_nonEditor_throwsForbidden() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -1931,7 +2030,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_onlyOneResourceLeft_throwsBadRequest() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
     Long resourceIdToRemove = negotiation.getResources().iterator().next().getId();
     mockMvc.perform(
@@ -1952,7 +2051,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_onlyOneResourceLeft_asAdmin_throwsBadRequest() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.saveAndFlush(negotiation);
     Long resourceIdToRemove = negotiation.getResources().iterator().next().getId();
     mockMvc.perform(
@@ -2095,7 +2194,7 @@ public class NegotiationControllerTests {
   @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   public void testDelete_ok_whenAdmin() throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").get();
-    negotiation.setCurrentState(NegotiationState.DRAFT);
+    negotiation.setCurrentState("DRAFT");
     negotiationRepository.save(negotiation);
 
     mockMvc

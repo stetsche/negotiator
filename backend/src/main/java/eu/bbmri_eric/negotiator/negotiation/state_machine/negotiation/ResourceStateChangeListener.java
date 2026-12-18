@@ -49,14 +49,17 @@ public class ResourceStateChangeListener {
   }
 
   private void concludeNegotiation(ResourceStateChangeEvent event) {
-    negotiationLifecycleService.sendEvent(event.getNegotiationId(), NegotiationEvent.CONCLUDE);
+    negotiationLifecycleService.sendEvent(
+        event.getNegotiationId(), NegotiationEvent.CONCLUDE.name());
   }
 
   private static boolean isUnavailable(ResourceWithStatusDTO resource) {
-    return resource.getCurrentState().equals(NegotiationResourceState.RESOURCE_UNAVAILABLE);
+    return resource.getCurrentState().equals(NegotiationResourceState.RESOURCE_UNAVAILABLE.name());
   }
 
   private static boolean isDelivered(ResourceWithStatusDTO resource) {
-    return resource.getCurrentState().equals(NegotiationResourceState.RESOURCE_MADE_AVAILABLE);
+    return resource
+        .getCurrentState()
+        .equals(NegotiationResourceState.RESOURCE_MADE_AVAILABLE.name());
   }
 }

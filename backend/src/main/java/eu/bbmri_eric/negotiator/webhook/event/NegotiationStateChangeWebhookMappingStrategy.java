@@ -1,7 +1,7 @@
 package eu.bbmri_eric.negotiator.webhook.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import java.time.Instant;
 import java.util.Map;
@@ -20,10 +20,12 @@ class NegotiationStateChangeWebhookMappingStrategy
   @Override
   public Optional<WebhookPayloadEnvelope<?>> map(
       NegotiationStateChangeEvent event, ObjectMapper objectMapper) {
-    if (event.getFromState() == NegotiationState.DRAFT
-        && event.getToState() == NegotiationState.SUBMITTED) {
+    String fromState = event.getFromState();
+    String toState = event.getToState();
+    if (WellKnownNegotiationStates.DRAFT.equals(fromState)
+        && WellKnownNegotiationStates.SUBMITTED.equals(toState)) {
       NegotiationAddedWebhookEvent payload =
-          new NegotiationAddedWebhookEvent(event.getNegotiationId(), event.getToState());
+          new NegotiationAddedWebhookEvent(event.getNegotiationId(), toState);
       return Optional.of(
           new WebhookPayloadEnvelope<>(
               WebhookEventType.NEGOTIATION_ADDED,
@@ -33,11 +35,7 @@ class NegotiationStateChangeWebhookMappingStrategy
 
     NegotiationStateUpdatedWebhookEvent payload =
         new NegotiationStateUpdatedWebhookEvent(
-            event.getNegotiationId(),
-            event.getFromState(),
-            event.getToState(),
-            event.getEvent(),
-            event.getPostId());
+            event.getNegotiationId(), fromState, toState, event.getEvent(), event.getPostId());
     return Optional.of(
         new WebhookPayloadEnvelope<>(
             WebhookEventType.NEGOTIATION_STATE_UPDATED,

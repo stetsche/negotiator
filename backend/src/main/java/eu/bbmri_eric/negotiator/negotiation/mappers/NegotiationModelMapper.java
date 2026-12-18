@@ -3,10 +3,10 @@ package eu.bbmri_eric.negotiator.negotiation.mappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import jakarta.annotation.PostConstruct;
 import java.util.Objects;
 import lombok.extern.apachecommons.CommonsLog;
@@ -31,8 +31,8 @@ public class NegotiationModelMapper {
     TypeMap<Negotiation, NegotiationDTO> typeMap =
         modelMapper.createTypeMap(Negotiation.class, NegotiationDTO.class);
 
-    Converter<NegotiationState, String> negotiationStatusConverter =
-        status -> negotiationStatusConverter(status.getSource());
+    Converter<String, String> negotiationStatusConverter =
+        status -> statusTextFor(status.getSource());
 
     Converter<String, JsonNode> payloadConverter =
         p -> {
@@ -61,8 +61,7 @@ public class NegotiationModelMapper {
     TypeMap<NegotiationCreateDTO, Negotiation> createDTOToEntity =
         modelMapper.createTypeMap(NegotiationCreateDTO.class, Negotiation.class);
 
-    Converter<Boolean, NegotiationState> currentStateConverter =
-        c -> currentStateConverter(c.getSource());
+    Converter<Boolean, String> currentStateConverter = c -> initialStateFor(c.getSource());
     createDTOToEntity.addMappings(
         mapper ->
             mapper
@@ -85,15 +84,23 @@ public class NegotiationModelMapper {
     return mapper.readTree(jsonPayload);
   }
 
-  private String negotiationStatusConverter(NegotiationState currentState) {
+  /**
+   * The text the DTO carries for the Negotiation's State: its name, or the empty string when it has
+   * none.
+   *
+   * <p>The API returns an empty string for a Negotiation with no State. A null would make
+   * {@code @JsonInclude(NON_NULL)} on the DTO drop {@code status} from the response body.
+   */
+  private String statusTextFor(String currentState) {
     if (Objects.isNull(currentState)) {
       return "";
     }
-    return currentState.name();
+    return currentState;
   }
 
-  private NegotiationState currentStateConverter(boolean isDraft) {
-    return isDraft ? NegotiationState.DRAFT : NegotiationState.SUBMITTED;
+  /** The State a Negotiation is created in. */
+  private String initialStateFor(boolean isDraft) {
+    return isDraft ? WellKnownNegotiationStates.DRAFT : WellKnownNegotiationStates.SUBMITTED;
   }
 
   private boolean publicPostsConverter(boolean isDraft) {
