@@ -1,6 +1,8 @@
 package eu.bbmri_eric.negotiator.lifecycle.definition;
 
 import java.util.List;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -8,16 +10,13 @@ import org.springframework.stereotype.Service;
  * with a family, directly or through a Network, changes only {@link #resolveForResource()}.
  */
 @Service
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class DefinitionResolverImpl implements DefinitionResolver {
 
   private final LifecycleDefinitionRepository definitions;
 
-  DefinitionResolverImpl(LifecycleDefinitionRepository definitions) {
-    this.definitions = definitions;
-  }
-
   @Override
-  public LifecycleDefinition resolveForNegotiation() {
+  public long resolveForNegotiation() {
     List<LifecycleDefinition> active =
         definitions.findByScopeAndActiveTrue(DefinitionScope.NEGOTIATION);
     if (active.isEmpty()) {
@@ -30,13 +29,14 @@ class DefinitionResolverImpl implements DefinitionResolver {
               + " found "
               + active.stream().map(LifecycleDefinition::getFamilyKey).sorted().toList());
     }
-    return active.getFirst();
+    return active.getFirst().getId();
   }
 
   @Override
-  public LifecycleDefinition resolveForResource() {
+  public long resolveForResource() {
     return definitions
         .findByScopeAndActiveTrueAndGlobalDefaultTrue(DefinitionScope.RESOURCE)
+        .map(LifecycleDefinition::getId)
         .orElseThrow(
             () ->
                 new DefinitionResolutionException(
