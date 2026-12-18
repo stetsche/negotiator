@@ -99,10 +99,11 @@ class LifecycleStrategiesTest {
     assertThat(negotiationApproved.check(resourceUnder("SUBMITTED"), runningOrPaused))
         .satisfies(
             verdict -> {
-              assertThat(verdict.reasonCode()).isEqualTo("PARENT_NEGOTIATION_NOT_IN_PROGRESS");
+              assertThat(verdict.reasonCode())
+                  .isEqualTo("PARENT_NEGOTIATION_NOT_IN_REQUIRED_STATE");
               assertThat(verdict.details())
                   .containsEntry("parentNegotiationState", "SUBMITTED")
-                  .containsEntry("requiredParentState", List.of("IN_PROGRESS", "PAUSED"));
+                  .containsEntry("requiredParentStates", List.of("IN_PROGRESS", "PAUSED"));
             });
   }
 

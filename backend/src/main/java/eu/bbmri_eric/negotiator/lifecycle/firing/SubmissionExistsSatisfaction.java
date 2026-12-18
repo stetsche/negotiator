@@ -1,5 +1,10 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_EVENT;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_NEGOTIATION_ID;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.DETAIL_RESOURCE_ID;
+import static eu.bbmri_eric.negotiator.lifecycle.RefusalReasons.INFORMATION_REQUIREMENT_NOT_SATISFIED;
+
 import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementRepository;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionRepository;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.InformationRequirementSatisfaction;
@@ -27,9 +32,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class SubmissionExistsSatisfaction implements InformationRequirementSatisfaction {
 
-  /** Stable key for the one refusal this stage can produce. */
-  static final String NOT_SATISFIED = "INFORMATION_REQUIREMENT_NOT_SATISFIED";
-
   private final InformationRequirementRepository requirements;
   private final InformationSubmissionRepository submissions;
 
@@ -44,10 +46,10 @@ class SubmissionExistsSatisfaction implements InformationRequirementSatisfaction
       return GuardVerdict.pass();
     }
     return GuardVerdict.fail(
-        NOT_SATISFIED,
+        INFORMATION_REQUIREMENT_NOT_SATISFIED,
         Map.of(
-            "event", event,
-            "negotiationId", context.subject().negotiationId(),
-            "resourceId", resourceId));
+            DETAIL_EVENT, event,
+            DETAIL_NEGOTIATION_ID, context.subject().negotiationId(),
+            DETAIL_RESOURCE_ID, resourceId));
   }
 }

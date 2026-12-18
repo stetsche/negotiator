@@ -20,16 +20,17 @@ import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceResponseModel;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceUpdateDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithOrgDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithStatusDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
-import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceEvents;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationAccessManager;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.NewResourcesAddedEvent;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.user.Person;
 import eu.bbmri_eric.negotiator.user.PersonRepository;
 import jakarta.transaction.Transactional;
@@ -61,6 +62,8 @@ public class ResourceServiceImpl implements ResourceService {
   private final OrganizationRepository organizationRepository;
   private final NegotiationAccessManager negotiationAccessManager;
   private final LifecycleReferences lifecycleReferences;
+  private final LifecycleEvents lifecycleEvents;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   private static final long DEFAULT_ACCESS_FORM_ID = 1L;
 
@@ -75,7 +78,9 @@ public class ResourceServiceImpl implements ResourceService {
       DiscoveryServiceRepository discoveryServiceRepository,
       OrganizationRepository organizationRepository,
       NegotiationAccessManager negotiationAccessManager,
-      LifecycleReferences lifecycleReferences) {
+      LifecycleReferences lifecycleReferences,
+      LifecycleEvents lifecycleEvents,
+      LifecycleDescriptions lifecycleDescriptions) {
     this.networkRepository = networkRepository;
     this.repository = repository;
     this.personRepository = personRepository;
@@ -87,6 +92,8 @@ public class ResourceServiceImpl implements ResourceService {
     this.organizationRepository = organizationRepository;
     this.negotiationAccessManager = negotiationAccessManager;
     this.lifecycleReferences = lifecycleReferences;
+    this.lifecycleEvents = lifecycleEvents;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   private static boolean isStateMachineInitialized(String state) {
@@ -181,8 +188,9 @@ public class ResourceServiceImpl implements ResourceService {
   @Transactional
   public List<ResourceWithStatusDTO> updateResourcesInANegotiation(
       String negotiationId, UpdateResourcesDTO updateResourcesDTO) {
-    Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> resourcesToUpdate = fetchResourcesFromDB(updateResourcesDTO.getResourceIds());
+    refuseAnUnknownState(negotiationId, resourcesToUpdate, updateResourcesDTO.getState());
+    Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> added = addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
     pinTheNewLinks(negotiation, added);
     if (!negotiation.getCurrentState().equals(WellKnownNegotiationStates.DRAFT)) {
@@ -205,10 +213,11 @@ public class ResourceServiceImpl implements ResourceService {
   }
 
   /**
-   * Writes the requested State onto one link. A link with no State and a request without an
-   * Override gets {@code SUBMITTED}, but only once it is pinned: a link holds a State only once its
-   * Resource Lifecycle has started, so one added before approval stays without a State and Spawn
-   * starts it with the others.
+   * Writes the requested State onto one link. An Override goes through the Lifecycle, which writes
+   * the State and its Record and announces the change. A link with no State and a request without
+   * an Override gets {@code SUBMITTED}, but only once it is pinned: a link holds a State only once
+   * its Resource Lifecycle has started, so one added before approval stays without a State and
+   * Spawn starts it with the others.
    */
   private void updateResourceStatus(Negotiation negotiation, String state, Resource resource) {
     String before = negotiation.getCurrentStateForResource(resource.getSourceId());
@@ -217,15 +226,29 @@ public class ResourceServiceImpl implements ResourceService {
         negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
       }
     } else if (isStateMachineInitialized(state)) {
-      negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
-      applicationEventPublisher.publishEvent(
-          new ResourceStateChangeEvent(
-              this,
-              negotiation.getId(),
-              resource.getSourceId(),
-              before,
-              state,
-              WellKnownResourceEvents.OVERRIDE));
+      lifecycleEvents.override(
+          new LifecycleRef.ResourceLifecycle(negotiation.getId(), resource.getSourceId()), state);
+    }
+  }
+
+  /**
+   * Refuses a State name that a listed link's Definition Version does not declare: its pinned
+   * version, or for a link with no pin yet, or none at all, the active Resource version it would be
+   * pinned to; with no listed link found, that active version. Checked first, before who is asking,
+   * whether the Lifecycle has started or whether the Negotiation exists, and before anything is
+   * written.
+   */
+  private void refuseAnUnknownState(
+      String negotiationId, Set<Resource> resourcesToUpdate, String state) {
+    if (resourcesToUpdate.isEmpty()
+        && lifecycleDescriptions.activeResourceDefinition().state(state).isEmpty()) {
+      throw new IllegalArgumentException("Unknown Resource State: " + state);
+    }
+    for (Resource resource : resourcesToUpdate) {
+      LifecycleRef link = new LifecycleRef.ResourceLifecycle(negotiationId, resource.getSourceId());
+      if (lifecycleDescriptions.statePinnedOrActive(link, state).isEmpty()) {
+        throw new IllegalArgumentException("Unknown Resource State: " + state);
+      }
     }
   }
 
