@@ -163,14 +163,6 @@ public class Negotiation extends AuditEntity {
   }
 
   /**
-   * Whether this Negotiation runs on its pinned Lifecycle Definition: it carries a Definition
-   * Version Pin and a State to judge from. One that does not is still run by the old state machine.
-   */
-  public boolean hasStartedLifecycle() {
-    return lifecycleDefinitionId != null && currentState != null;
-  }
-
-  /**
    * Records the Definition Version Pin of this Negotiation's Lifecycle. A pin never changes, so a
    * Negotiation that already carries one refuses another.
    *

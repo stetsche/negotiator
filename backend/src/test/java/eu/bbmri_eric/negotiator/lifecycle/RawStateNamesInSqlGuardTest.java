@@ -6,10 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -21,7 +18,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,9 +26,9 @@ import org.junit.jupiter.api.Test;
  * Pins every State name that production code writes into query text. The scan also looks for Event
  * names, and finds none.
  *
- * <p>Fourteen names sit inside queries, where the compiler cannot see them. Deleting the Lifecycle
- * enums or renaming a State breaks none of them at compile time. The query keeps running and
- * matches nothing.
+ * <p>Fourteen names sit inside queries, where the compiler cannot see them. Renaming a State in a
+ * Definition Version breaks none of them at compile time. The query keeps running and matches
+ * nothing.
  *
  * <p>The list records file, line, name and spelling exactly. Adding, removing or renaming a
  * literal, or shifting it with an inserted line, fails this test in the change that caused it.
@@ -42,9 +38,9 @@ import org.junit.jupiter.api.Test;
  * none of them. The scan reads the content of Java strings and matches whole words in it, and
  * records the SQL quoting where there is any.
  *
- * <p>The names come from the enums' {@code values()}, so the guard cannot drift from what the
- * Lifecycle calls its States and Events. At cutover the enum imports stop compiling, and that is
- * the time to decide what this guard reads instead.
+ * <p>The names it looks for are the States and Events of the two v1 Definition Versions, listed
+ * here by hand. They mirror the {@code V40.6} seed, and a name the seed adds or renames belongs in
+ * that list too.
  *
  * <p>The seed must contain all fourteen names, or a KPI query returns zero. Six of them filter the
  * Lifecycle Records, which reference their State by id, so those queries join the State and compare
@@ -264,15 +260,53 @@ class RawStateNamesInSqlGuardTest {
                   + " attribute it is compared to is a String, so the name must be quoted, and it"
                   + " fails as silently as the other thirteen."));
 
+  /** Every State and Event name the {@code V40.6} seed declares, Negotiation and Resource alike. */
   private static final Set<String> LIFECYCLE_NAMES =
-      Stream.of(
-              Stream.of(NegotiationState.values()),
-              Stream.of(NegotiationResourceState.values()),
-              Stream.of(NegotiationEvent.values()),
-              Stream.of(NegotiationResourceEvent.values()))
-          .flatMap(names -> names)
-          .map(Enum::name)
-          .collect(Collectors.toCollection(LinkedHashSet::new));
+      new LinkedHashSet<>(
+          List.of(
+              // Negotiation States
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "DECLINED",
+              "IN_PROGRESS",
+              "PAUSED",
+              "CONCLUDED",
+              "ABANDONED",
+              // Resource States
+              "REPRESENTATIVE_UNREACHABLE",
+              "REPRESENTATIVE_CONTACTED",
+              "RETURNED_FOR_RESUBMISSION",
+              "CHECKING_AVAILABILITY",
+              "RESOURCE_UNAVAILABLE_WILLING_TO_COLLECT",
+              "RESOURCE_UNAVAILABLE",
+              "RESOURCE_AVAILABLE",
+              "ACCESS_CONDITIONS_INDICATED",
+              "ACCESS_CONDITIONS_MET",
+              "RESOURCE_NOT_MADE_AVAILABLE",
+              "RESOURCE_MADE_AVAILABLE",
+              // Negotiation Events
+              "SUBMIT",
+              "APPROVE",
+              "DECLINE",
+              "PAUSE",
+              "UNPAUSE",
+              "ABANDON",
+              "CONCLUDE",
+              "AUTO_CONCLUDE",
+              // Resource Events
+              "CONTACT",
+              "MARK_AS_UNREACHABLE",
+              "MARK_AS_CHECKING_AVAILABILITY",
+              "MARK_AS_AVAILABLE",
+              "MARK_AS_UNAVAILABLE",
+              "MARK_AS_CURRENTLY_UNAVAILABLE_BUT_WILLING_TO_COLLECT",
+              "STEP_AWAY",
+              "INDICATE_ACCESS_CONDITIONS",
+              "ACCEPT_ACCESS_CONDITIONS",
+              "DECLINE_ACCESS_CONDITIONS",
+              "GRANT_ACCESS_TO_RESOURCE",
+              "OVERRIDE"));
 
   /**
    * Tells query text from prose. Requiring both keywords of a statement separates queries from the
@@ -379,7 +413,7 @@ class RawStateNamesInSqlGuardTest {
 
     assertFalse(
         LIFECYCLE_NAMES.isEmpty(),
-        "The four Lifecycle enums contributed no names, so the scan is looking for nothing.");
+        "The list of v1 names is empty, so the scan is looking for nothing.");
     assertFalse(
         scanProductionQueries().isEmpty(),
         """
@@ -718,7 +752,7 @@ class RawStateNamesInSqlGuardTest {
   }
 
   private static String relativeToProductionRoot(Path file) {
-    return productionRoot().relativize(file).toString().replace(java.io.File.separatorChar, '/');
+    return productionRoot().relativize(file).toString().replace(File.separatorChar, '/');
   }
 
   private static List<Path> sourceFiles() {

@@ -9,8 +9,7 @@ import java.util.Set;
 /**
  * This interface provides a specification for Lifecycle management operations on a Resource level.
  *
- * <p>States and Events pass through this interface as names, so callers never touch a Lifecycle
- * enum.
+ * <p>States and Events pass through this interface as names.
  */
 public interface ResourceLifecycleService {
 
