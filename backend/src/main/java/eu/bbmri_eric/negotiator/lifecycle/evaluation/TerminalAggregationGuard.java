@@ -47,7 +47,7 @@ class TerminalAggregationGuard implements Guard<NoParams> {
         "RESOURCES_STILL_RUNNING",
         Map.of(
             "unfinishedResourceIds",
-            unfinished.stream().map(EvaluationContext.SiblingResource::resourceId).toList(),
+            unfinished.stream().map(EvaluationContext.SiblingResource::sourceId).toList(),
             "unfinishedCount",
             unfinished.size(),
             "resourceCount",

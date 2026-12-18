@@ -2,6 +2,7 @@ package eu.bbmri_eric.negotiator.governance.resource;
 
 import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.common.FilterDTO;
+import eu.bbmri_eric.negotiator.common.exceptions.ConflictStatusException;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
 import eu.bbmri_eric.negotiator.discovery.DiscoveryService;
@@ -19,6 +20,7 @@ import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceResponseModel;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceUpdateDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithOrgDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithStatusDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceEvents;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
@@ -58,6 +60,7 @@ public class ResourceServiceImpl implements ResourceService {
   private final DiscoveryServiceRepository discoveryServiceRepository;
   private final OrganizationRepository organizationRepository;
   private final NegotiationAccessManager negotiationAccessManager;
+  private final LifecycleReferences lifecycleReferences;
 
   private static final long DEFAULT_ACCESS_FORM_ID = 1L;
 
@@ -71,7 +74,8 @@ public class ResourceServiceImpl implements ResourceService {
       AccessFormRepository accessFormRepository,
       DiscoveryServiceRepository discoveryServiceRepository,
       OrganizationRepository organizationRepository,
-      NegotiationAccessManager negotiationAccessManager) {
+      NegotiationAccessManager negotiationAccessManager,
+      LifecycleReferences lifecycleReferences) {
     this.networkRepository = networkRepository;
     this.repository = repository;
     this.personRepository = personRepository;
@@ -82,19 +86,22 @@ public class ResourceServiceImpl implements ResourceService {
     this.discoveryServiceRepository = discoveryServiceRepository;
     this.organizationRepository = organizationRepository;
     this.negotiationAccessManager = negotiationAccessManager;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   private static boolean isStateMachineInitialized(String state) {
     return !WellKnownResourceStates.SUBMITTED.equals(state);
   }
 
-  private static boolean isUninitialized(String state, String before) {
+  private static boolean isAnUnstartedLink(String state, String before) {
     return WellKnownResourceStates.SUBMITTED.equals(state) && before == null;
   }
 
-  private static void addAnyNewResourcesToNegotiation(
+  private static Set<Resource> addAnyNewResourcesToNegotiation(
       Set<Resource> resourcesToUpdate, Negotiation negotiation) {
-    if (!negotiation.getResources().containsAll(resourcesToUpdate)) {
+    Set<Resource> added = new HashSet<>(resourcesToUpdate);
+    added.removeAll(negotiation.getResources());
+    if (!added.isEmpty()) {
       if (!AuthenticatedUserContext.isCurrentlyAuthenticatedUserAdmin()
           && !(negotiation
                   .getCreatedBy()
@@ -106,6 +113,26 @@ public class ResourceServiceImpl implements ResourceService {
 
       negotiation.addResources(resourcesToUpdate);
     }
+    return added;
+  }
+
+  private static boolean isRunning(Negotiation negotiation) {
+    String state = negotiation.getCurrentState();
+    return state.equals(WellKnownNegotiationStates.IN_PROGRESS)
+        || state.equals(WellKnownNegotiationStates.PAUSED);
+  }
+
+  /**
+   * Pins each newly linked Resource of a running Negotiation to the active Resource version, so a
+   * State written onto it in the same request references its own Definition Version and Feedback
+   * counts it as started. Resolves only when something needs a pin.
+   */
+  private void pinTheNewLinks(Negotiation negotiation, Set<Resource> added) {
+    if (added.isEmpty() || !isRunning(negotiation)) {
+      return;
+    }
+    long version = lifecycleReferences.pinForNewResourceLink();
+    added.forEach(resource -> negotiation.pinResource(resource.getSourceId(), version));
   }
 
   @Override
@@ -156,7 +183,8 @@ public class ResourceServiceImpl implements ResourceService {
       String negotiationId, UpdateResourcesDTO updateResourcesDTO) {
     Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> resourcesToUpdate = fetchResourcesFromDB(updateResourcesDTO.getResourceIds());
-    addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
+    Set<Resource> added = addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
+    pinTheNewLinks(negotiation, added);
     if (!negotiation.getCurrentState().equals(WellKnownNegotiationStates.DRAFT)) {
       setStatusForUpdatedResources(negotiation, resourcesToUpdate, updateResourcesDTO.getState());
     }
@@ -170,15 +198,26 @@ public class ResourceServiceImpl implements ResourceService {
   private void setStatusForUpdatedResources(
       Negotiation negotiation, Set<Resource> resourcesToUpdate, String state) {
     verifyAuthForStatusUpdate(resourcesToUpdate);
+    if (isStateMachineInitialized(state)) {
+      refuseAnOverrideOnAnUnpinnedLink(negotiation, resourcesToUpdate);
+    }
     resourcesToUpdate.forEach(resource -> updateResourceStatus(negotiation, state, resource));
   }
 
+  /**
+   * Writes the requested State onto one link. A link with no State and a request without an
+   * Override gets {@code SUBMITTED}, but only once it is pinned: a link holds a State only once its
+   * Resource Lifecycle has started, so one added before approval stays without a State and Spawn
+   * starts it with the others.
+   */
   private void updateResourceStatus(Negotiation negotiation, String state, Resource resource) {
     String before = negotiation.getCurrentStateForResource(resource.getSourceId());
-    if (isUninitialized(state, before)) {
-      negotiation.setStateForResource(resource.getSourceId(), state);
+    if (isAnUnstartedLink(state, before)) {
+      if (isPinned(negotiation, resource)) {
+        negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
+      }
     } else if (isStateMachineInitialized(state)) {
-      negotiation.setStateForResource(resource.getSourceId(), state);
+      negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
       applicationEventPublisher.publishEvent(
           new ResourceStateChangeEvent(
               this,
@@ -188,6 +227,35 @@ public class ResourceServiceImpl implements ResourceService {
               state,
               WellKnownResourceEvents.OVERRIDE));
     }
+  }
+
+  /**
+   * A link holds a State only once it has a Definition Version Pin, so an Override waits until the
+   * Resource Lifecycle has started: at approval, or at link time on a running Negotiation. Checked
+   * for every Resource before any is written, so a refused request publishes nothing.
+   */
+  private static void refuseAnOverrideOnAnUnpinnedLink(
+      Negotiation negotiation, Set<Resource> resourcesToUpdate) {
+    List<String> unpinned =
+        resourcesToUpdate.stream()
+            .map(Resource::getSourceId)
+            .filter(sourceId -> !isPinned(negotiation, sourceId))
+            .sorted()
+            .toList();
+    if (!unpinned.isEmpty()) {
+      throw new ConflictStatusException(
+          "The state of %s cannot be set before the lifecycle of the resource has started."
+                  .formatted(String.join(", ", unpinned))
+              + " The negotiation must be approved first.");
+    }
+  }
+
+  private static boolean isPinned(Negotiation negotiation, Resource resource) {
+    return isPinned(negotiation, resource.getSourceId());
+  }
+
+  private static boolean isPinned(Negotiation negotiation, String sourceId) {
+    return negotiation.getLifecycleDefinitionIdForResource(sourceId) != null;
   }
 
   private void verifyAuthForStatusUpdate(Set<Resource> resourcesToUpdate) {
