@@ -56,9 +56,9 @@ final class DefinitionFixtures {
     return State.builder().lifecycleDefinition(definition).name(name).label(name);
   }
 
-  /** An Event named {@code name}. */
+  /** An Event named and labelled {@code name}. */
   static Event eventIn(LifecycleDefinition definition, String name) {
-    return Event.builder().lifecycleDefinition(definition).name(name).build();
+    return Event.builder().lifecycleDefinition(definition).name(name).label(name).build();
   }
 
   /**

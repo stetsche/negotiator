@@ -41,7 +41,11 @@ class EventRepositoryTest {
   void save_withEveryColumnPopulatedAndNoTransition_roundTrips() {
     Event override =
         events.saveAndFlush(
-            Event.builder().lifecycleDefinition(definition).name("OVERRIDE").build());
+            Event.builder()
+                .lifecycleDefinition(definition)
+                .name("OVERRIDE")
+                .label("OVERRIDE")
+                .build());
     entityManager.clear();
 
     Event found = events.findById(override.getId()).orElseThrow();

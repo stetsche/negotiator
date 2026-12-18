@@ -15,6 +15,7 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext.Subject;
 import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;
 import eu.bbmri_eric.negotiator.lifecycle.graph.RequiredAuthority;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -44,10 +45,13 @@ class LifecycleStrategiesTest {
         parentState);
   }
 
+  private static final NegotiationApprovedGuard.Params IN_PROGRESS_ONLY =
+      new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS"));
+
   @Test
-  @DisplayName("parent-approval passes while the parent Negotiation is in progress")
-  void negotiationApproved_whenTheParentIsInProgress_passes() {
-    assertThat(negotiationApproved.check(resourceUnder("IN_PROGRESS"), NoParams.INSTANCE).passed())
+  @DisplayName("parent-approval passes while the parent Negotiation is in a State its params name")
+  void negotiationApproved_whenTheParentIsInANamedState_passes() {
+    assertThat(negotiationApproved.check(resourceUnder("IN_PROGRESS"), IN_PROGRESS_ONLY).passed())
         .isTrue();
   }
 
@@ -66,24 +70,52 @@ class LifecycleStrategiesTest {
     "ABANDONED,false",
     "CONCLUDED,false"
   })
-  @DisplayName("parent-approval permits Resource work only while the parent is in progress")
+  @DisplayName("parent-approval with IN_PROGRESS permits Resource work only while in progress")
   void negotiationApproved_permitsResourceWorkOnlyWhileTheParentIsInProgress(
       String parentState, boolean expected) {
-    assertThat(negotiationApproved.check(resourceUnder(parentState), NoParams.INSTANCE).passed())
+    assertThat(negotiationApproved.check(resourceUnder(parentState), IN_PROGRESS_ONLY).passed())
+        .isEqualTo(expected);
+  }
+
+  /** The States come from the params, not from the code, so a second name widens the Guard. */
+  @ParameterizedTest
+  @CsvSource({"IN_PROGRESS,true", "PAUSED,true", "SUBMITTED,false"})
+  @DisplayName("parent-approval permits Resource work in every parent State its params name")
+  void negotiationApproved_permitsResourceWorkInEveryNamedParentState(
+      String parentState, boolean expected) {
+    NegotiationApprovedGuard.Params runningOrPaused =
+        new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS", "PAUSED"));
+
+    assertThat(negotiationApproved.check(resourceUnder(parentState), runningOrPaused).passed())
         .isEqualTo(expected);
   }
 
   @Test
   @DisplayName("parent-approval's refusal says what the parent State was and what it needed")
   void negotiationApproved_whenRefusing_saysWhatTheParentStateWasAndWhatItNeeded() {
-    assertThat(negotiationApproved.check(resourceUnder("PAUSED"), NoParams.INSTANCE))
+    NegotiationApprovedGuard.Params runningOrPaused =
+        new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS", "PAUSED"));
+
+    assertThat(negotiationApproved.check(resourceUnder("SUBMITTED"), runningOrPaused))
         .satisfies(
             verdict -> {
               assertThat(verdict.reasonCode()).isEqualTo("PARENT_NEGOTIATION_NOT_IN_PROGRESS");
               assertThat(verdict.details())
-                  .containsEntry("parentNegotiationState", "PAUSED")
-                  .containsEntry("requiredParentState", "IN_PROGRESS");
+                  .containsEntry("parentNegotiationState", "SUBMITTED")
+                  .containsEntry("requiredParentState", List.of("IN_PROGRESS", "PAUSED"));
             });
+  }
+
+  /** A Guard naming no parent State would refuse every Resource Event, so the params refuse it. */
+  @Test
+  @DisplayName("parent-approval's params must name at least one parent State")
+  void negotiationApproved_paramsNamingNoParentState_areRefused() {
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(Arrays.asList("IN_PROGRESS", " ")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   // --- TERMINAL_AGGREGATION --------------------------------------------------------------------
@@ -119,8 +151,8 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenEveryResourceIsInATerminalState_passes() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "RESOURCE_MADE_AVAILABLE", generousFlow()));
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started(2L, "RESOURCE_MADE_AVAILABLE", generousFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE).passed()).isTrue();
   }
@@ -130,8 +162,8 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenOneResourceIsStillRunning_refusesAndNamesIt() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "SUBMITTED", strictFlow()));
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started(2L, "SUBMITTED", strictFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
         .satisfies(
@@ -154,9 +186,9 @@ class LifecycleStrategiesTest {
       "terminal aggregation asks each Resource's own pinned version whether it is finished")
   void terminalAggregation_asksEachResourcesOwnPinnedVersion() {
     SiblingResource underStrict =
-        new SiblingResource(1L, "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
+        new SiblingResource.Started(1L, "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
     SiblingResource underGenerous =
-        new SiblingResource(2L, "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
+        new SiblingResource.Started(2L, "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
 
     assertThat(underStrict.isFinished()).isFalse();
     assertThat(underGenerous.isFinished()).isTrue();
@@ -165,6 +197,22 @@ class LifecycleStrategiesTest {
         .isTrue();
     assertThat(terminalAggregation.check(negotiationOver(underStrict), NoParams.INSTANCE).passed())
         .isFalse();
+  }
+
+  @Test
+  @DisplayName("terminal aggregation refuses while a Resource has not started, and names it")
+  void terminalAggregation_whenAResourceHasNotStarted_refusesAndNamesIt() {
+    EvaluationContext context =
+        negotiationOver(
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Unstarted(2L));
+
+    assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
+        .satisfies(
+            verdict -> {
+              assertThat(verdict.passed()).isFalse();
+              assertThat(verdict.details()).containsEntry("unfinishedResourceIds", List.of(2L));
+            });
   }
 
   @Test
@@ -255,21 +303,10 @@ class LifecycleStrategiesTest {
   @DisplayName("spawn is registered, so a Wiring row can name it")
   void spawnResourceLifecycles_isRegisteredSoAWiringRowCanNameIt() {
     ActionRegistry registry =
-        new ActionRegistry(new ObjectMapper(), List.of(new SpawnResourceLifecyclesAction()));
+        new ActionRegistry(new ObjectMapper(), List.of(SpawnActions.startingNothing()));
 
     assertThat(registry.bind("SPAWN_RESOURCE_LIFECYCLES", null).typeKey())
         .isEqualTo("SPAWN_RESOURCE_LIFECYCLES");
-  }
-
-  /** Spawn has no body, and throwing is safer than doing nothing. */
-  @Test
-  @DisplayName("spawn refuses to run, because it has no body")
-  void spawnResourceLifecycles_refusesToRun() {
-    assertThatThrownBy(
-            () -> new SpawnResourceLifecyclesAction().run(committing("APPROVE"), NoParams.INSTANCE))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("not built yet")
-        .hasMessageContaining("negotiation-1");
   }
 
   private static final class RecordingPostVisibility implements PostVisibility {
