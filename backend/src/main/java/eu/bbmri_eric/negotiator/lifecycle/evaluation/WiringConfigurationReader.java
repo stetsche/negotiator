@@ -8,7 +8,7 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;
 
 /**
  * Reads a Wiring row's {@code params} into the strategy's declared params type, for {@link
- * GuardRegistry}.
+ * GuardRegistry} and {@link ActionRegistry}.
  *
  * <p>The reader enables {@code FAIL_ON_UNKNOWN_PROPERTIES} itself, because Spring Boot disables it
  * on the injected {@link ObjectMapper}. Without it a misspelled field would silently bind the
@@ -33,6 +33,10 @@ final class WiringConfigurationReader {
 
   static WiringConfigurationReader forGuards(ObjectMapper objectMapper) {
     return new WiringConfigurationReader("Guard", objectMapper);
+  }
+
+  static WiringConfigurationReader forActions(ObjectMapper objectMapper) {
+    return new WiringConfigurationReader("Action", objectMapper);
   }
 
   private WiringConfigurationReader(String strategyNoun, ObjectMapper objectMapper) {

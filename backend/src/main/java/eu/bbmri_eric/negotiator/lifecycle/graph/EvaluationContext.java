@@ -24,7 +24,7 @@ public record EvaluationContext(
     siblingResources = List.copyOf(siblingResources);
   }
 
-  /** A Negotiation's own Lifecycle, with the Resources a Guard may ask about. */
+  /** A Negotiation's own Lifecycle, with the Resources that {@code TERMINAL_AGGREGATION} reads. */
   public static EvaluationContext forNegotiation(
       Caller caller, Subject subject, List<SiblingResource> resources) {
     return new EvaluationContext(caller, subject, null, resources);
@@ -113,18 +113,47 @@ public record EvaluationContext(
   }
 
   /**
-   * One Resource of the Negotiation being evaluated, paired with its own Compiled Graph.
+   * One Resource of the Negotiation being evaluated, reduced to whether it has finished, which is
+   * all {@code TERMINAL_AGGREGATION} needs.
    *
    * <p>Two Resources of one Negotiation may run different Definition Versions, so only the version
-   * pinned to a Resource can say whether its State is terminal. The caller resolves these graphs
-   * before evaluation, so the Transition Evaluator loads nothing.
+   * pinned to a Resource can say whether its State is terminal. A Resource with no pin has no
+   * version to ask, and has not finished. The interface is sealed, so a rule that switches over it
+   * must handle a Resource that has not started.
    */
-  public record SiblingResource(
-      long resourceId, @NonNull String currentState, @NonNull CompiledGraph graph) {
+  public sealed interface SiblingResource {
 
-    /** Whether this Resource's own Definition Version calls its current State finished. */
-    public boolean isFinished() {
-      return graph.isTerminal(currentState);
+    String sourceId();
+
+    /** Whether this Resource's Lifecycle has reached a State its own version calls terminal. */
+    boolean isFinished();
+
+    /**
+     * A Resource whose Lifecycle has started, paired with its own Compiled Graph. The caller
+     * resolves these graphs through the cache before evaluation, so the Transition Evaluator loads
+     * nothing.
+     */
+    record Started(
+        @NonNull String sourceId, @NonNull String currentState, @NonNull CompiledGraph graph)
+        implements SiblingResource {
+
+      @Override
+      public boolean isFinished() {
+        return graph.isTerminal(currentState);
+      }
+    }
+
+    /**
+     * A Resource whose Lifecycle has not started, because its link has no Definition Version Pin.
+     * It carries no State, because without a pin no graph can say what a State name on the row
+     * means.
+     */
+    record Unstarted(@NonNull String sourceId) implements SiblingResource {
+
+      @Override
+      public boolean isFinished() {
+        return false;
+      }
     }
   }
 }

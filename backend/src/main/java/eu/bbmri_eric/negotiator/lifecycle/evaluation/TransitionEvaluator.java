@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 /**
  * Answers what a Definition Version permits from a given State. It takes a Compiled Graph and the
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
  * <p>{@link #possibleEvents} runs the same check as {@link #evaluate} over every Event out of the
  * current State. The two cannot disagree, so the UI never offers an Event that firing then refuses.
  */
+@Component
 @RequiredArgsConstructor
 public final class TransitionEvaluator {
 

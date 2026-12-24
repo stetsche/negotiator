@@ -1,9 +1,18 @@
 package eu.bbmri_eric.negotiator.lifecycle.definition;
 
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionCatalogue;
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
+import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
+import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
+import eu.bbmri_eric.negotiator.lifecycle.graph.GuardCatalogue;
+import eu.bbmri_eric.negotiator.lifecycle.graph.GuardStep;
+import eu.bbmri_eric.negotiator.lifecycle.graph.GuardVerdict;
+
 /**
  * The Definition Version, State and Event rows that several tests in this package need before they
- * reach the table under test. A helper belongs here only if more than one test class uses it.
- * {@link #stateBuilder} has one calling class but stays here because {@link #stateIn} builds on it.
+ * reach the table under test, plus two catalogue fakes for tests that compile rows without caring
+ * what a strategy does. A helper belongs here only if more than one test class uses it. {@link
+ * #stateBuilder} has one calling class but stays here because {@link #stateIn} builds on it.
  *
  * <p>Every helper builds the minimum valid row for its table, with what the DDL demands and nothing
  * else, so a test asserting on a column asserts on a value it set itself. A helper that set an
@@ -50,5 +59,42 @@ final class DefinitionFixtures {
   /** An Event named {@code name}. */
   static Event eventIn(LifecycleDefinition definition, String name) {
     return Event.builder().lifecycleDefinition(definition).name(name).build();
+  }
+
+  /**
+   * A Guard catalogue that binds every key it is given, for tests about which rows reached a
+   * compile, not what a strategy does. Unlike {@code DefinitionCompilerTest}'s {@code
+   * RecordingCatalogue}, it refuses nothing and records nothing.
+   */
+  static GuardCatalogue bindingAnyGuard() {
+    return (typeKey, paramsJson) ->
+        new GuardStep() {
+          @Override
+          public String typeKey() {
+            return typeKey;
+          }
+
+          @Override
+          public GuardVerdict check(EvaluationContext context) {
+            return GuardVerdict.pass();
+          }
+        };
+  }
+
+  /** The Action-side twin of {@link #bindingAnyGuard()}. Its steps refuse to run. */
+  static ActionCatalogue bindingAnyAction() {
+    return (typeKey, paramsJson) ->
+        new ActionStep() {
+          @Override
+          public String typeKey() {
+            return typeKey;
+          }
+
+          @Override
+          public void run(ActionContext context) {
+            throw new UnsupportedOperationException(
+                "a binding-anything catalogue's steps are never meant to run");
+          }
+        };
   }
 }
