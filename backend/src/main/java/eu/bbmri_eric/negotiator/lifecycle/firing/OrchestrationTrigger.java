@@ -32,9 +32,7 @@ class OrchestrationTrigger {
    * Runs in a transaction of its own, so a failure here never undoes the write that pulled the
    * trigger.
    *
-   * <p>A Negotiation with no Definition Version Pin or no State has no graph to judge against, so
-   * nothing is tried. Such a Negotiation predates pinning, or has not been created through the
-   * Lifecycle.
+   * <p>Nothing is tried for a Negotiation in no State, because there is no State to move from.
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void retrySystemEvents(String negotiationId) {

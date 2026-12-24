@@ -156,8 +156,7 @@ class SpawnIntegrationTest {
 
   /**
    * A resume runs Spawn again. A Resource already running keeps its pin, even to a version that is
-   * no longer active, and its State. Only the Resource linked while the Negotiation was paused
-   * starts.
+   * no longer active, and its State. Only the Resource with no pin and no State starts.
    */
   @Test
   @DisplayName("on resume, Spawn starts only the Resources that have not started")
@@ -195,12 +194,12 @@ class SpawnIntegrationTest {
   }
 
   /**
-   * The Override can write a State onto a Resource before approval. Spawn pins that Resource but
-   * leaves the State alone, and the Resource is not counted as started.
+   * A row from an earlier release can hold a State but no pin. Spawn pins that Resource but leaves
+   * the State alone, and the Resource is not counted as started.
    */
   @Test
-  @DisplayName("a Resource the Override gave a State before approval is pinned, not restarted")
-  void approve_pinsButDoesNotRestartAResourceTheOverrideGaveAState() {
+  @DisplayName("a Resource with a State but no pin is pinned, not restarted")
+  void approve_pinsButDoesNotRestartAResourceThatHasAState() {
     pinTheNegotiationTo(writeTheNegotiationFlow());
     long active = writeTheResourceFlow(1, true);
     putTheResourceIn(REPRESENTED_ROW_ID, CHECKING);
@@ -298,8 +297,9 @@ class SpawnIntegrationTest {
 
   private List<String> lifecycleRecordStatesOf(long resourceRowId) {
     return jdbc.queryForList(
-        "select changed_to from negotiation_resource_lifecycle_record"
-            + " where negotiation_id = ? and resource_id = ? order by id",
+        "select s.name from negotiation_resource_lifecycle_record r"
+            + " join state s on s.id = r.state_id"
+            + " where r.negotiation_id = ? and r.resource_id = ? order by r.id",
         String.class,
         NEGOTIATION,
         resourceRowId);

@@ -108,11 +108,12 @@ class RawStateNamesInSqlGuardTest {
    * All fourteen names, each with the query that holds it and what breaks it. This list is the only
    * place they are written down.
    *
-   * <p>Two hazards recur in the reasons. <em>Audit column</em> marks a filter on the State a {@code
-   * negotiation_resource_lifecycle_record} says was reached. Six literals in three queries filter
-   * on it, and one of those queries exists in two repositories. <em>No production caller</em> marks
-   * a query that only repository tests reach. A bad State name still breaks it, but no user
-   * notices.
+   * <p>Two hazards recur in the reasons. <em>Audit column</em> marks a filter on the name of the
+   * State a {@code negotiation_resource_lifecycle_record} references through {@code state_id}. It
+   * matches that name in whichever Definition Version the Record was written in. Six literals in
+   * three queries filter on it, and one of those queries exists in two repositories. <em>No
+   * production caller</em> marks a query that only repository tests reach. A bad State name still
+   * breaks it, but no user notices.
    */
   private static final List<PinnedName> PINNED_NAMES =
       List.of(
@@ -236,7 +237,7 @@ class RawStateNamesInSqlGuardTest {
 
   /**
    * A whole word inside query text, so that RESOURCE_UNAVAILABLE never matches inside the longer
-   * RESOURCE_UNAVAILABLE_WILLING_TO_COLLECT, and nrlr.changed_to never matches at all.
+   * RESOURCE_UNAVAILABLE_WILLING_TO_COLLECT.
    */
   private static final Pattern WORD = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 

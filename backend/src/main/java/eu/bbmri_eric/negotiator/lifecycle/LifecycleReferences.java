@@ -1,10 +1,10 @@
 package eu.bbmri_eric.negotiator.lifecycle;
 
 /**
- * What code outside the Lifecycle may know of its Definition Versions: which version to pin, and
- * the ids and names of its States. A Negotiation and its links store a Definition Version Pin as a
- * plain id rather than an association, so no read path outside the Lifecycle traverses into a
- * Definition Version's graph.
+ * What code outside the Lifecycle may know of its Definition Versions: the ids it stores and the
+ * names behind them. A Negotiation and its links store a Definition Version Pin, and a Lifecycle
+ * Record stores the id of the State it reached, each as a plain id rather than an association, so
+ * no read path outside the Lifecycle traverses into a Definition Version's graph.
  *
  * <p>A State name the version does not declare is a broken configuration, not a refusal, so the
  * lookups by name throw an {@link IllegalStateException} ({@code InvalidGraphException}) rather
