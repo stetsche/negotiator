@@ -15,13 +15,12 @@ import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
 import eu.bbmri_eric.negotiator.negotiation.mappers.NegotiationModelMapper;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.Month;
-import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -107,14 +106,21 @@ public class NegotiationMapperTest {
 
   /**
    * The payload-updatable rule decides whether the Negotiation carries an {@code Update} link, and
-   * it compares the status against three State names. The test runs every {@code NegotiationState}
-   * value through it, so a name that changes meaning fails here.
+   * it compares the status against three State names. The test runs every State of the v1
+   * Negotiation Definition Version through it, so a name that changes meaning fails here.
    */
   @Test
   void payloadUpdatable_admitsExactlyDraftSubmittedAndInProgress() {
     Set<String> updatable =
-        Arrays.stream(NegotiationState.values())
-            .map(NegotiationState::name)
+        Stream.of(
+                "DRAFT",
+                "SUBMITTED",
+                "APPROVED",
+                "DECLINED",
+                "IN_PROGRESS",
+                "PAUSED",
+                "CONCLUDED",
+                "ABANDONED")
             .filter(name -> NegotiationDTO.builder().status(name).build().isPayloadUpdatable())
             .collect(Collectors.toSet());
     assertEquals(Set.of("DRAFT", "SUBMITTED", "IN_PROGRESS"), updatable);

@@ -341,7 +341,7 @@ class EventFiringIntegrationTest {
    * behaviour on purpose. Qualifying Submission will change it.
    */
   @Test
-  @DisplayName("a Submission against a different Requirement satisfies it, as on the old path")
+  @DisplayName("a Submission against a different Requirement satisfies it")
   void fire_withASubmissionAgainstAnotherRequirement_isPermitted() {
     pinTheResourceTo(writeTheResourceFlow());
     requireInformationFor(CONTACT);
@@ -351,7 +351,7 @@ class EventFiringIntegrationTest {
   }
 
   @Test
-  @DisplayName("a Submission for a different Resource does not satisfy it, as on the old path")
+  @DisplayName("a Submission for a different Resource does not satisfy it")
   void fire_withASubmissionForAnotherResource_isRefused() {
     pinTheResourceTo(writeTheResourceFlow());
     submitInformationFor(requireInformationFor(CONTACT), ANOTHER_RESOURCE_ROW_ID);

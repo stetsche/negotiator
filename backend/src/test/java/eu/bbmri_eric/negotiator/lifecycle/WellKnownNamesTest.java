@@ -6,26 +6,28 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * Pins the three Well-known name holders to an exact set of names, and pins those names to the
- * spelling of the Lifecycle enums.
+ * spelling of the v1 seed.
  *
  * <p>The holders keep only names whose existence some behaviour depends on: a visibility rule that
  * excludes drafts, Spawn, and the Override Event. Every other State or Event name is data, read
@@ -35,14 +37,24 @@ import org.junit.jupiter.api.Test;
  * and would have to stay in sync with seed data it cannot see, so the test asserts set equality
  * rather than containment. Adding a name means changing this test.
  *
- * <p>Every name is spelled the way the enum spells it. A typo would compile into a comparison that
- * never matches, so the names are checked against the enums while the enums exist. When the enums
- * go, these assertions stop compiling rather than leaving a silent gap.
+ * <p>Every name is spelled the way the v1 seed spells it. A typo would compile into a comparison
+ * that never matches, so the test looks up each name among the States or Events the {@code V40.6}
+ * seed declares for its Definition Family. It reads the seed as text from the classpath, so this
+ * stays a plain unit test.
  *
  * <p>A holder holds constants and nothing else. What a State means is a read against the Definition
  * Version, which no constant can answer.
  */
 class WellKnownNamesTest {
+
+  private static final String SEED = "/db/migration/V40.6__seed_the_v1_lifecycle_definitions.sql";
+
+  private static final String NEGOTIATION_FAMILY = "default-negotiation";
+
+  private static final String RESOURCE_FAMILY = "default-resource";
+
+  /** The first quoted word of a {@code VALUES} row, which the seed makes the row's name. */
+  private static final Pattern SEED_ROW_NAME = Pattern.compile("(?:VALUES|,)\\s*\\('([A-Z_]+)'");
 
   private static final List<Class<?>> HOLDERS =
       List.of(
@@ -87,30 +99,30 @@ class WellKnownNamesTest {
   }
 
   @Test
-  @DisplayName("every Well-known Negotiation State is spelled the way the enum spells it")
-  void everyNegotiationStateName_matchesAnEnumConstant() {
-    assertEveryNameResolves(
+  @DisplayName("every Well-known Negotiation State is a State the v1 Negotiation seed declares")
+  void everyNegotiationStateName_isASeededState() {
+    assertEveryNameIsSeeded(
         constantsOf(WellKnownNegotiationStates.class),
-        NegotiationState::valueOf,
-        "NegotiationState");
+        seededNames("-- States", NEGOTIATION_FAMILY),
+        "a Negotiation State");
   }
 
   @Test
-  @DisplayName("every Well-known Resource State is spelled the way the enum spells it")
-  void everyResourceStateName_matchesAnEnumConstant() {
-    assertEveryNameResolves(
+  @DisplayName("every Well-known Resource State is a State the v1 Resource seed declares")
+  void everyResourceStateName_isASeededState() {
+    assertEveryNameIsSeeded(
         constantsOf(WellKnownResourceStates.class),
-        NegotiationResourceState::valueOf,
-        "NegotiationResourceState");
+        seededNames("-- States", RESOURCE_FAMILY),
+        "a Resource State");
   }
 
   @Test
-  @DisplayName("the Override Event is spelled the way the enum spells it")
-  void everyResourceEventName_matchesAnEnumConstant() {
-    assertEveryNameResolves(
+  @DisplayName("the Override Event is an Event the v1 Resource seed declares")
+  void everyResourceEventName_isASeededEvent() {
+    assertEveryNameIsSeeded(
         constantsOf(WellKnownResourceEvents.class),
-        NegotiationResourceEvent::valueOf,
-        "NegotiationResourceEvent");
+        seededNames("-- Events", RESOURCE_FAMILY),
+        "a Resource Event");
   }
 
   @Test
@@ -211,19 +223,49 @@ class WellKnownNamesTest {
   }
 
   /**
-   * The enum's {@code valueOf} throws for an unknown name, so the {@code catch} is the assertion.
+   * The names of the rows one section of the seed inserts for one Definition Family. A section runs
+   * from its comment header to the next one, and holds one {@code INSERT} per family; the first
+   * quoted word of each {@code VALUES} row is its name.
    */
-  private static void assertEveryNameResolves(
-      Set<String> names, Function<String, ?> valueOf, String enumName) {
-    for (String name : names) {
-      try {
-        valueOf.apply(name);
-      } catch (IllegalArgumentException e) {
-        throw new AssertionError(
-            "\"%s\" does not name a constant of %s. A Well-known name the enum does not carry is a typo, and it compiles into a comparison that never matches."
-                .formatted(name, enumName),
-            e);
+  private static Set<String> seededNames(String section, String familyKey) {
+    String seed = readSeed();
+    int start = seed.indexOf(section);
+    assertTrue(start >= 0, "The seed has no %s section.".formatted(section));
+    int end = seed.indexOf("\n-- ", start + section.length());
+    String body = end < 0 ? seed.substring(start) : seed.substring(start, end);
+
+    Set<String> names = new LinkedHashSet<>();
+    for (String insert : body.split("INSERT INTO")) {
+      if (!insert.contains("family_key = '%s'".formatted(familyKey))) {
+        continue;
       }
+      Matcher row = SEED_ROW_NAME.matcher(insert);
+      while (row.find()) {
+        names.add(row.group(1));
+      }
+    }
+    assertFalse(
+        names.isEmpty(),
+        "Read no %s rows for %s from the seed. The seed's layout changed, and this test checks nothing."
+            .formatted(section, familyKey));
+    return names;
+  }
+
+  private static String readSeed() {
+    try (InputStream in = WellKnownNamesTest.class.getResourceAsStream(SEED)) {
+      assertNotNull(in, "The v1 seed %s is not on the classpath.".formatted(SEED));
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void assertEveryNameIsSeeded(Set<String> names, Set<String> seeded, String kind) {
+    for (String name : names) {
+      assertTrue(
+          seeded.contains(name),
+          "\"%s\" is not %s the v1 seed declares. A Well-known name no Definition Version declares is a typo, and it compiles into a comparison that never matches."
+              .formatted(name, kind));
     }
   }
 }

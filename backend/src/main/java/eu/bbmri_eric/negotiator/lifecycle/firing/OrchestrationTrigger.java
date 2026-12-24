@@ -32,13 +32,11 @@ class OrchestrationTrigger {
   /**
    * Runs in a transaction of its own, so a failure here never undoes the write that pulled the
    * trigger.
-   *
-   * <p>Nothing is tried for a Negotiation in no State, because there is no State to move from.
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void retrySystemEvents(String negotiationId) {
     Optional<Negotiation> negotiation = negotiations.findAndLockById(negotiationId);
-    if (negotiation.isEmpty() || !negotiation.get().hasStartedLifecycle()) {
+    if (negotiation.isEmpty()) {
       return;
     }
     LifecycleRef lifecycle = LifecycleRef.negotiation(negotiationId);
