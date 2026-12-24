@@ -60,7 +60,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   }
 
   @Override
-  public Set<NegotiationResourceEvent> getPossibleEvents(String negotiationId, String resourceId)
+  public Set<String> getPossibleEvents(String negotiationId, String resourceId)
       throws EntityNotFoundException {
     NegotiationResourceState currentState;
     try {
@@ -106,9 +106,9 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   }
 
   @Override
-  public NegotiationResourceState sendEvent(
-      String negotiationId, String resourceId, NegotiationResourceEvent negotiationResourceEvent)
+  public String sendEvent(String negotiationId, String resourceId, String event)
       throws WrongRequestException, EntityNotFoundException {
+    NegotiationResourceEvent negotiationResourceEvent = NegotiationResourceEvent.valueOf(event);
     NegotiationResourceState currentState = getCurrentStateForResource(negotiationId, resourceId);
     Transition<String, String> transition =
         stateMachine.getTransitions().stream()
@@ -127,7 +127,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
           "You are not allowed to %s for this Resource"
               .formatted(negotiationResourceEvent.getLabel().toLowerCase()));
     }
-    if (requirementRepository.existsByForEvent(negotiationResourceEvent)
+    if (requirementRepository.existsByForEvent(negotiationResourceEvent.name())
         && !requirementSubmissionRepository.existsByResource_SourceIdAndNegotiation_Id(
             resourceId, negotiationId)) {
       throw new LifecycleConflictException(
@@ -135,7 +135,8 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
           "%s cannot fire for this Resource until its Information Requirement form is submitted."
               .formatted(negotiationResourceEvent.getLabel()));
     }
-    NegotiationState negotiationState = getNegotiation(negotiationId).getCurrentState();
+    NegotiationState negotiationState =
+        NegotiationState.valueOf(getNegotiation(negotiationId).getCurrentState());
     if (!negotiationState.equals(NegotiationState.IN_PROGRESS)) {
       throw new LifecycleConflictException(
           LifecycleProblemType.DOMAIN_STATE_CONFLICT,
@@ -153,20 +154,21 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
                 .build(),
             currentState.name())
         .subscribe();
-    return getCurrentStateForResource(negotiationId, resourceId);
+    return getCurrentStateForResource(negotiationId, resourceId).name();
   }
 
   private NegotiationResourceState getCurrentStateForResource(
       String negotiationId, String resourceId) throws EntityNotFoundException {
     return negotiationRepository
         .findNegotiationResourceStateById(negotiationId, resourceId)
+        .map(NegotiationResourceState::valueOf)
         .orElseThrow(() -> new EntityNotFoundException(negotiationId));
   }
 
-  private Set<NegotiationResourceEvent> getPossibleEventsForCurrentStateMachine(
+  private Set<String> getPossibleEventsForCurrentStateMachine(
       String negotiationId, String resourceId, NegotiationResourceState resourceState) {
     Negotiation negotiation = getNegotiation(negotiationId);
-    if (!negotiation.getCurrentState().equals(NegotiationState.IN_PROGRESS)) {
+    if (!negotiation.getCurrentState().equals(NegotiationState.IN_PROGRESS.name())) {
       return Set.of();
     }
     return stateMachine.getTransitions().stream()
@@ -175,7 +177,6 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
             transition ->
                 isSecurityRuleMet(transition.getSecurityRule(), negotiationId, resourceId))
         .map(transition -> transition.getTrigger().getEvent())
-        .map(NegotiationResourceEvent::valueOf)
         .collect(Collectors.toSet());
   }
 

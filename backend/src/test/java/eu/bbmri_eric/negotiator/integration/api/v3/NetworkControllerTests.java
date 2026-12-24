@@ -1,5 +1,7 @@
 package eu.bbmri_eric.negotiator.integration.api.v3;
 
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -36,6 +38,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 public class NetworkControllerTests {
 
   private static final String NETWORKS_URL = "/v3/networks";
+
+  private static final String NETWORK_1_STATISTICS_URL =
+      NETWORKS_URL + "/1/statistics?since=2024-01-01&until=2024-12-18";
 
   @Autowired private MockMvc mockMvc;
   @Autowired private NetworkRepository networkRepository;
@@ -566,15 +571,40 @@ public class NetworkControllerTests {
   @WithUserDetails("admin")
   void getStatistics_validNetwork_ok() throws Exception {
     mockMvc
-        .perform(
-            MockMvcRequestBuilders.get(
-                NETWORKS_URL + "/1/statistics?since=2024-01-01&until=2024-12-18"))
+        .perform(MockMvcRequestBuilders.get(NETWORK_1_STATISTICS_URL))
         .andDo(print())
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.networkId", is(1)))
         .andExpect(jsonPath("$.totalNumberOfNegotiations", is(4)))
         .andExpect(jsonPath("$.numberOfIgnoredNegotiations", is(0)))
-        .andExpect(jsonPath("$.statusDistribution.ABANDONED", is(1)));
+        .andExpect(jsonPath("$.medianResponseTime", is(nullValue())))
+        .andExpect(jsonPath("$.numberOfSuccessfulNegotiations", is(0)))
+        .andExpect(jsonPath("$.numberOfNewRequesters", is(1)))
+        .andExpect(jsonPath("$.numberOfActiveRepresentatives", is(1)))
+        .andExpect(jsonPath("$.negotiationIds.Ignored", hasSize(0)))
+        .andExpect(jsonPath("$.negotiationIds.Successful", hasSize(0)));
+  }
+
+  /**
+   * A network manager reads the distribution keys as State names, so this test checks the whole
+   * map.
+   *
+   * <p>The missing DRAFT key matters most. {@code negotiation-6} is a DRAFT inside this window on a
+   * resource of this network, and only the {@code != 'DRAFT'} filter in {@code
+   * countStatusDistribution} keeps it out.
+   */
+  @Test
+  @Transactional
+  @WithUserDetails("admin")
+  void getStatistics_validNetwork_distributionIsKeyedByStateNameAndOmitsDrafts() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get(NETWORK_1_STATISTICS_URL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.statusDistribution.length()", is(3)))
+        .andExpect(jsonPath("$.statusDistribution.SUBMITTED", is(1)))
+        .andExpect(jsonPath("$.statusDistribution.IN_PROGRESS", is(2)))
+        .andExpect(jsonPath("$.statusDistribution.ABANDONED", is(1)))
+        .andExpect(jsonPath("$.statusDistribution.DRAFT").doesNotExist());
   }
 
   @Test

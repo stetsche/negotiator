@@ -14,11 +14,12 @@ import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
 import eu.bbmri_eric.negotiator.negotiation.mappers.NegotiationModelMapper;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.util.Arrays;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -45,10 +46,10 @@ public class NegotiationMapperTest {
         Negotiation.builder()
             .humanReadable("#1 Material Type: DNA")
             .resources(resources)
-            .currentState(NegotiationState.SUBMITTED)
+            .currentState("SUBMITTED")
             .build();
     negotiation.setCreationDate(LocalDateTime.of(2023, Month.SEPTEMBER, 19, 00, 00));
-    negotiation.setStateForResource("collection:1", NegotiationResourceState.SUBMITTED);
+    negotiation.setStateForResource("collection:1", "SUBMITTED");
     return negotiation;
   }
 
@@ -92,7 +93,35 @@ public class NegotiationMapperTest {
   @Test
   void map_statePerResource_Ok() {
     Negotiation negotiation = buildNegotiation();
-    negotiation.setStateForResource("collection:1", NegotiationResourceState.SUBMITTED);
+    negotiation.setStateForResource("collection:1", "SUBMITTED");
+  }
+
+  @Test
+  void map_absentCurrentState_statusIsEmptyString() {
+    Negotiation negotiation = Negotiation.builder().humanReadable("#1 Material Type: DNA").build();
+    NegotiationDTO negotiationDTO = this.mapper.map(negotiation, NegotiationDTO.class);
+    assertEquals("", negotiationDTO.getStatus());
+  }
+
+  /**
+   * The payload-updatable rule decides whether the Negotiation carries an {@code Update} link, and
+   * it compares the status against three State names. The test runs every {@code NegotiationState}
+   * value through it, so a name that changes meaning fails here.
+   */
+  @Test
+  void payloadUpdatable_admitsExactlyDraftSubmittedAndInProgress() {
+    Set<String> updatable =
+        Arrays.stream(NegotiationState.values())
+            .map(NegotiationState::name)
+            .filter(name -> NegotiationDTO.builder().status(name).build().isPayloadUpdatable())
+            .collect(Collectors.toSet());
+    assertEquals(Set.of("DRAFT", "SUBMITTED", "IN_PROGRESS"), updatable);
+  }
+
+  @Test
+  void payloadUpdatable_unknownOrAbsentStatus_isFalse() {
+    assertFalse(NegotiationDTO.builder().status("UNKNOWN").build().isPayloadUpdatable());
+    assertFalse(NegotiationDTO.builder().build().isPayloadUpdatable());
   }
 
   @Test
@@ -100,7 +129,7 @@ public class NegotiationMapperTest {
     NegotiationCreateDTO negotiationCreateDTO = TestUtils.createNegotiation("requestID", false);
 
     Negotiation negotiation = this.mapper.map(negotiationCreateDTO, Negotiation.class);
-    assertEquals(NegotiationState.SUBMITTED, negotiation.getCurrentState());
+    assertEquals("SUBMITTED", negotiation.getCurrentState());
     assertTrue(negotiation.isPublicPostsEnabled());
   }
 
@@ -109,7 +138,7 @@ public class NegotiationMapperTest {
     NegotiationCreateDTO negotiationCreateDTO = TestUtils.createNegotiation("requestID", true);
 
     Negotiation negotiation = this.mapper.map(negotiationCreateDTO, Negotiation.class);
-    assertEquals(NegotiationState.DRAFT, negotiation.getCurrentState());
+    assertEquals("DRAFT", negotiation.getCurrentState());
     assertFalse(negotiation.isPublicPostsEnabled());
   }
 }

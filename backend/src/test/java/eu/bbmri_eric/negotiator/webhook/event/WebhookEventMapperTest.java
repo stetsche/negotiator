@@ -3,16 +3,13 @@ package eu.bbmri_eric.negotiator.webhook.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionEvent;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationUpdatedEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewNegotiationEvent;
 import eu.bbmri_eric.negotiator.negotiation.NewResourcesAddedEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.post.NewPostEvent;
 import java.util.List;
@@ -69,12 +66,7 @@ class WebhookEventMapperTest {
   void map_whenNegotiationStateChangeEventFromDraftToSubmitted_returnsNegotiationAdded() {
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            "negotiation-2",
-            NegotiationState.DRAFT,
-            NegotiationState.SUBMITTED,
-            NegotiationEvent.SUBMIT,
-            null);
+            this, "negotiation-2", "DRAFT", "SUBMITTED", "SUBMIT", null);
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -82,19 +74,14 @@ class WebhookEventMapperTest {
     assertThat(mapped.get().type()).isEqualTo(WebhookEventType.NEGOTIATION_ADDED);
     assertThat(mapped.get().timestamp()).isNotNull();
     assertThat(mapped.get().data())
-        .isEqualTo(new NegotiationAddedWebhookEvent("negotiation-2", NegotiationState.SUBMITTED));
+        .isEqualTo(new NegotiationAddedWebhookEvent("negotiation-2", "SUBMITTED"));
   }
 
   @Test
   void map_whenNegotiationStateChangeEventIsNotDraftToSubmitted_returnsStateUpdated() {
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            "negotiation-2",
-            NegotiationState.SUBMITTED,
-            NegotiationState.IN_PROGRESS,
-            NegotiationEvent.APPROVE,
-            null);
+            this, "negotiation-2", "SUBMITTED", "IN_PROGRESS", "APPROVE", null);
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -104,23 +91,14 @@ class WebhookEventMapperTest {
     assertThat(mapped.get().data())
         .isEqualTo(
             new NegotiationStateUpdatedWebhookEvent(
-                "negotiation-2",
-                NegotiationState.SUBMITTED,
-                NegotiationState.IN_PROGRESS,
-                NegotiationEvent.APPROVE,
-                null));
+                "negotiation-2", "SUBMITTED", "IN_PROGRESS", "APPROVE", null));
   }
 
   @Test
   void map_whenNegotiationStateChangeEventHasPostId_includesPostIdInPayload() {
     NegotiationStateChangeEvent event =
         new NegotiationStateChangeEvent(
-            this,
-            "negotiation-2",
-            NegotiationState.SUBMITTED,
-            NegotiationState.IN_PROGRESS,
-            NegotiationEvent.APPROVE,
-            "post-42");
+            this, "negotiation-2", "SUBMITTED", "IN_PROGRESS", "APPROVE", "post-42");
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -129,17 +107,12 @@ class WebhookEventMapperTest {
     assertThat(mapped.get().data())
         .isEqualTo(
             new NegotiationStateUpdatedWebhookEvent(
-                "negotiation-2",
-                NegotiationState.SUBMITTED,
-                NegotiationState.IN_PROGRESS,
-                NegotiationEvent.APPROVE,
-                "post-42"));
+                "negotiation-2", "SUBMITTED", "IN_PROGRESS", "APPROVE", "post-42"));
   }
 
   @Test
   void map_whenNewNegotiationEventIsSubmitted_returnsStableEventTypeAndData() {
-    NewNegotiationEvent event =
-        new NewNegotiationEvent(this, "negotiation-3", NegotiationState.SUBMITTED);
+    NewNegotiationEvent event = new NewNegotiationEvent(this, "negotiation-3", "SUBMITTED");
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -147,13 +120,12 @@ class WebhookEventMapperTest {
     assertThat(mapped.get().type()).isEqualTo(WebhookEventType.NEGOTIATION_ADDED);
     assertThat(mapped.get().timestamp()).isNotNull();
     assertThat(mapped.get().data())
-        .isEqualTo(new NegotiationAddedWebhookEvent("negotiation-3", NegotiationState.SUBMITTED));
+        .isEqualTo(new NegotiationAddedWebhookEvent("negotiation-3", "SUBMITTED"));
   }
 
   @Test
   void map_whenNewNegotiationEventIsDraft_returnsEmpty() {
-    NewNegotiationEvent event =
-        new NewNegotiationEvent(this, "negotiation-3", NegotiationState.DRAFT);
+    NewNegotiationEvent event = new NewNegotiationEvent(this, "negotiation-3", "DRAFT");
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -193,9 +165,9 @@ class WebhookEventMapperTest {
             this,
             "negotiation-5",
             "resource-1",
-            NegotiationResourceState.SUBMITTED,
-            NegotiationResourceState.RESOURCE_AVAILABLE,
-            NegotiationResourceEvent.MARK_AS_AVAILABLE);
+            "SUBMITTED",
+            "RESOURCE_AVAILABLE",
+            "MARK_AS_AVAILABLE");
 
     Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
 
@@ -207,9 +179,97 @@ class WebhookEventMapperTest {
             new NegotiationResourceStateUpdatedWebhookEvent(
                 "negotiation-5",
                 "resource-1",
-                NegotiationResourceState.SUBMITTED,
-                NegotiationResourceState.RESOURCE_AVAILABLE,
-                NegotiationResourceEvent.MARK_AS_AVAILABLE));
+                "SUBMITTED",
+                "RESOURCE_AVAILABLE",
+                "MARK_AS_AVAILABLE"));
+  }
+
+  @Test
+  void map_whenNegotiationStateChangeEvent_serialisesStateAndEventNamesAsJsonStrings()
+      throws Exception {
+    NegotiationStateChangeEvent event =
+        new NegotiationStateChangeEvent(
+            this, "negotiation-2", "SUBMITTED", "IN_PROGRESS", "APPROVE", null);
+
+    Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
+
+    assertThat(mapped).isPresent();
+    assertSerialisedDataEquals(
+        mapped.get(),
+        """
+        {
+          "negotiationId": "negotiation-2",
+          "fromState": "SUBMITTED",
+          "toState": "IN_PROGRESS",
+          "event": "APPROVE",
+          "postId": null
+        }
+        """);
+  }
+
+  @Test
+  void map_whenNegotiationStateChangeEventFromDraftToSubmitted_serialisesStateNameAsJsonString()
+      throws Exception {
+    NegotiationStateChangeEvent event =
+        new NegotiationStateChangeEvent(
+            this, "negotiation-2", "DRAFT", "SUBMITTED", "SUBMIT", null);
+
+    Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
+
+    assertThat(mapped).isPresent();
+    assertSerialisedDataEquals(
+        mapped.get(),
+        """
+        {
+          "negotiationId": "negotiation-2",
+          "currentState": "SUBMITTED"
+        }
+        """);
+  }
+
+  @Test
+  void map_whenNewNegotiationEvent_serialisesStateNameAsJsonString() throws Exception {
+    NewNegotiationEvent event = new NewNegotiationEvent(this, "negotiation-3", "SUBMITTED");
+
+    Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
+
+    assertThat(mapped).isPresent();
+    assertSerialisedDataEquals(
+        mapped.get(),
+        """
+        {
+          "negotiationId": "negotiation-3",
+          "currentState": "SUBMITTED"
+        }
+        """);
+  }
+
+  @Test
+  void map_whenResourceStateChangeEvent_serialisesStateAndEventNamesAsJsonStrings()
+      throws Exception {
+    ResourceStateChangeEvent event =
+        new ResourceStateChangeEvent(
+            this,
+            "negotiation-5",
+            "resource-1",
+            "SUBMITTED",
+            "RESOURCE_AVAILABLE",
+            "MARK_AS_AVAILABLE");
+
+    Optional<WebhookPayloadEnvelope<?>> mapped = mapper.map(event);
+
+    assertThat(mapped).isPresent();
+    assertSerialisedDataEquals(
+        mapped.get(),
+        """
+        {
+          "negotiationId": "negotiation-5",
+          "resourceId": "resource-1",
+          "fromState": "SUBMITTED",
+          "toState": "RESOURCE_AVAILABLE",
+          "event": "MARK_AS_AVAILABLE"
+        }
+        """);
   }
 
   @Test
@@ -253,5 +313,21 @@ class WebhookEventMapperTest {
                     List.of(new NewNegotiationWebhookMappingStrategy(), duplicateStrategy)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining(NewNegotiationEvent.class.getName());
+  }
+
+  /**
+   * Asserts how the payload record serialises under Jackson's defaults. A State or an Event is a
+   * JSON string. Comparing the whole serialised object makes any renamed, dropped or added field
+   * fail.
+   *
+   * <p>{@code WebhookEventListenerIntegrationTest} checks the body a subscriber receives through
+   * the application's configured {@code ObjectMapper}.
+   */
+  private static void assertSerialisedDataEquals(
+      WebhookPayloadEnvelope<?> envelope, String expectedJson) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    JsonNode serialised = objectMapper.valueToTree(envelope.data());
+
+    assertThat(serialised).isEqualTo(objectMapper.readTree(expectedJson));
   }
 }

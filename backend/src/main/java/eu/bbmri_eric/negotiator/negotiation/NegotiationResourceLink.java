@@ -1,11 +1,8 @@
 package eu.bbmri_eric.negotiator.negotiation;
 
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -21,11 +18,24 @@ import lombok.Setter;
 public class NegotiationResourceLink {
   @EmbeddedId private NegotiationResourceLinkId id;
 
-  @Enumerated(EnumType.STRING)
-  private NegotiationResourceState currentState;
+  /**
+   * The name of the State this Resource's Lifecycle is in. A name rather than a type, for the
+   * reason {@link Negotiation#getCurrentState()} gives.
+   */
+  private String currentState;
 
-  public NegotiationResourceLink(
-      Negotiation negotiation, Resource resource, NegotiationResourceState currentState) {
+  /**
+   * The Definition Version Pin of this Resource's Lifecycle. Per link rather than per Negotiation,
+   * because two Resources of one Negotiation may resolve to different Definition Families. Set
+   * once, when the Resource's Lifecycle starts. Null on an Unstarted Lifecycle.
+   *
+   * <p>A plain id rather than an association, so that read paths that load this entity cannot
+   * traverse into the Lifecycle Definition graph.
+   */
+  @Setter(AccessLevel.NONE)
+  private Long lifecycleDefinitionId;
+
+  public NegotiationResourceLink(Negotiation negotiation, Resource resource, String currentState) {
     this.id = new NegotiationResourceLinkId(negotiation, resource);
     this.currentState = currentState;
   }

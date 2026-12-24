@@ -38,24 +38,22 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   private StateMachine<String, String> stateMachine;
 
   @Override
-  public Set<NegotiationEvent> getPossibleEvents(String negotiationId)
-      throws EntityNotFoundException {
+  public Set<String> getPossibleEvents(String negotiationId) throws EntityNotFoundException {
     return getPossibleEventsForCurrentStateMachine(negotiationId);
   }
 
   @Override
-  public NegotiationState sendEvent(String negotiationId, NegotiationEvent negotiationEvent)
+  public String sendEvent(String negotiationId, String event)
       throws WrongRequestException, EntityNotFoundException {
-    changeStateMachine(negotiationId, negotiationEvent, null);
-    return getCurrentStateForNegotiation(negotiationId);
+    changeStateMachine(negotiationId, NegotiationEvent.valueOf(event), null);
+    return getCurrentStateForNegotiation(negotiationId).name();
   }
 
   @Override
-  public NegotiationState sendEvent(
-      String negotiationId, NegotiationEvent negotiationEvent, String message)
+  public String sendEvent(String negotiationId, String event, String message)
       throws WrongRequestException, EntityNotFoundException {
-    changeStateMachine(negotiationId, negotiationEvent, message);
-    return getCurrentStateForNegotiation(negotiationId);
+    changeStateMachine(negotiationId, NegotiationEvent.valueOf(event), message);
+    return getCurrentStateForNegotiation(negotiationId).name();
   }
 
   private void changeStateMachine(
@@ -100,10 +98,11 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   private NegotiationState getCurrentStateForNegotiation(String negotiationId) {
     return negotiationRepository
         .findNegotiationStateById(negotiationId)
+        .map(NegotiationState::valueOf)
         .orElseThrow(() -> new EntityNotFoundException(negotiationId));
   }
 
-  private Set<NegotiationEvent> getPossibleEventsForCurrentStateMachine(String negotiationId) {
+  private Set<String> getPossibleEventsForCurrentStateMachine(String negotiationId) {
     if (!isCreatorOrAdmin(negotiationId)) {
       return Set.of();
     }
@@ -117,7 +116,6 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
                     .equals(getCurrentStateForNegotiation(negotiationId).toString()))
         .filter(transition -> isSecurityRuleMet(transition, roles))
         .map(transition -> transition.getTrigger().getEvent())
-        .map(NegotiationEvent::valueOf)
         .collect(Collectors.toSet());
   }
 
