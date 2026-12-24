@@ -2,6 +2,8 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
+import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.definition.LifecycleDefinitions;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
@@ -45,6 +47,22 @@ class LifecycleContextAssembler {
       case LifecycleRef.ResourceLifecycle resource -> assembleResource(resource, caller);
       case LifecycleRef.NegotiationLifecycle negotiation ->
           assembleNegotiation(negotiation, caller);
+    };
+  }
+
+  /**
+   * The Definition Version Pin of the Lifecycle {@code lifecycle} names, refused as {@link
+   * #assemble} refuses it: no Negotiation or no such Resource of it is not found, and a link with
+   * no pin is an Unstarted Lifecycle. It reads no State.
+   */
+  long pinOf(LifecycleRef lifecycle) {
+    Negotiation negotiation = negotiationOf(lifecycle);
+    return switch (lifecycle) {
+      case LifecycleRef.NegotiationLifecycle ignored -> pinOf(negotiation);
+      case LifecycleRef.ResourceLifecycle resource -> {
+        resourceOf(negotiation, resource.resourceId());
+        yield pinOf(negotiation, resource);
+      }
     };
   }
 

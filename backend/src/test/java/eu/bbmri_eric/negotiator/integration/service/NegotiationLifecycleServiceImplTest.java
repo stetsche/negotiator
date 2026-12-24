@@ -224,6 +224,23 @@ public class NegotiationLifecycleServiceImplTest {
             negotiationService.findById(negotiationDTO.getId(), false).getStatus()));
   }
 
+  /** Not {@code @Transactional}, so the refusal's rollback is what the Post count reads. */
+  @Test
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 101L)
+  void sendEvent_refusedWithAMessage_writesNoPost() throws IOException {
+    NegotiationDTO negotiationDTO = saveNegotiation();
+    int numberOfPosts = postRepository.findByNegotiationId(negotiationDTO.getId()).size();
+
+    assertThrows(
+        LifecycleConflictException.class,
+        () ->
+            negotiationLifecycleService.sendEvent(
+                negotiationDTO.getId(), "ABANDON", "not acceptable"));
+
+    assertThat(postRepository.findByNegotiationId(negotiationDTO.getId())).hasSize(numberOfPosts);
+    assertThat(events.stream(NegotiationStateChangeEvent.class)).isEmpty();
+  }
+
   @Test
   @WithMockNegotiatorUser(id = 109L, authorities = "ROLE_ADMIN")
   @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
@@ -322,6 +339,7 @@ public class NegotiationLifecycleServiceImplTest {
 
   @Test
   @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void sendEventForResource_notApprovedNegotiation_throwsEntityNotFoundException()
       throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
@@ -362,9 +380,12 @@ public class NegotiationLifecycleServiceImplTest {
                 negotiationDTO.getId(), "biobank:1:collection:2", "INDICATE_ACCESS_CONDITIONS"));
     assertEquals(
         "REPRESENTATIVE_CONTACTED",
-        negotiationRepository
-            .findNegotiationResourceStateById(negotiationDTO.getId(), "biobank:1:collection:2")
-            .orElseThrow());
+        transactionTemplate.execute(
+            status ->
+                negotiationRepository
+                    .findById(negotiationDTO.getId())
+                    .orElseThrow()
+                    .getCurrentStateForResource("biobank:1:collection:2")));
   }
 
   @Test
@@ -403,11 +424,7 @@ public class NegotiationLifecycleServiceImplTest {
         () ->
             resourceLifecycleService.sendEvent(
                 negotiation.getId(), "biobank:1:collection:1", "CONTACT"));
-    assertEquals(
-        before,
-        negotiationRepository
-            .findNegotiationResourceStateById(negotiation.getId(), "biobank:1:collection:1")
-            .orElseThrow());
+    assertEquals(before, negotiation.getCurrentStateForResource("biobank:1:collection:1"));
   }
 
   @Test
@@ -529,6 +546,7 @@ public class NegotiationLifecycleServiceImplTest {
 
   @Test
   @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void getPossibleEventsForResource_nonApprovedNegotiation_returnsEmptySet() throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
     assertEquals(
@@ -609,7 +627,7 @@ public class NegotiationLifecycleServiceImplTest {
             () -> {
               assertEquals(
                   "CONCLUDED",
-                  negotiationRepository.findNegotiationStateById(negotiation.getId()).get());
+                  negotiationRepository.findById(negotiation.getId()).get().getCurrentState());
             });
   }
 }
