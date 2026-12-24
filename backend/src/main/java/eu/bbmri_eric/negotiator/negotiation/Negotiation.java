@@ -161,6 +161,29 @@ public class Negotiation extends AuditEntity {
     }
   }
 
+  /**
+   * Whether this Negotiation carries both a Definition Version Pin and a State, so that its System
+   * Events can be judged.
+   */
+  public boolean hasStartedLifecycle() {
+    return lifecycleDefinitionId != null && currentState != null;
+  }
+
+  /**
+   * Records the Definition Version Pin of this Negotiation's Lifecycle. A pin never changes, so a
+   * Negotiation that already carries one refuses another.
+   *
+   * @throws IllegalStateException if this Negotiation is already pinned
+   */
+  public void pin(long definitionVersionId) {
+    if (this.lifecycleDefinitionId != null) {
+      throw new IllegalStateException(
+          "Negotiation %s is already pinned to Definition Version %d"
+              .formatted(id, lifecycleDefinitionId));
+    }
+    this.lifecycleDefinitionId = definitionVersionId;
+  }
+
   public void setCurrentState(String stateName) {
     this.currentState = stateName;
     this.lifecycleHistory.add(NegotiationLifecycleRecord.forStateNamed(currentState));
@@ -208,6 +231,18 @@ public class Negotiation extends AuditEntity {
    */
   public Long getLifecycleDefinitionIdForResource(String resourceId) {
     return linkFor(resourceId).getLifecycleDefinitionId();
+  }
+
+  /**
+   * Records the Definition Version Pin of a linked Resource's Lifecycle. This happens once per
+   * Resource, and a pin never changes afterwards.
+   *
+   * @param resourceId the source/external ID of the Resource. Not the internal ID!
+   * @throws java.lang.IllegalArgumentException if the resource is not part of the Negotiation
+   * @throws java.lang.IllegalStateException if the Resource is already pinned
+   */
+  public void pinResource(String resourceId, long definitionVersionId) {
+    linkFor(resourceId).pin(definitionVersionId);
   }
 
   /**

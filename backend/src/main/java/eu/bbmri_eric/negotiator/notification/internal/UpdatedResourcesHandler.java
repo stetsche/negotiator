@@ -5,6 +5,11 @@ import jakarta.transaction.Transactional;
 import lombok.extern.apachecommons.CommonsLog;
 import org.springframework.stereotype.Component;
 
+/**
+ * Runs Spawn after Resources are linked to an IN_PROGRESS Negotiation. The request has already
+ * given the new links a State, so this starts only the Resources that still lack one, and notifies
+ * their representatives.
+ */
 @Component
 @CommonsLog
 class UpdatedResourcesHandler implements NotificationStrategy<NewResourcesAddedEvent> {
@@ -23,6 +28,6 @@ class UpdatedResourcesHandler implements NotificationStrategy<NewResourcesAddedE
   @Override
   @Transactional
   public void notify(NewResourcesAddedEvent event) {
-    resourceNotificationService.notifyResourceRepresentatives(event.getNegotiationId());
+    resourceNotificationService.startResourceLifecyclesAndNotify(event.getNegotiationId());
   }
 }

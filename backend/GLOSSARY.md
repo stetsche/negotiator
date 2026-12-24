@@ -124,7 +124,7 @@ _Avoid_: uninitialized resource, stateless link, orphan link
 ### Lifecycle coupling
 
 **Orchestration Trigger**:
-Something outside the Transition Evaluator that retries a Lifecycle's System Events from its current State, letting the Evaluation Pipeline decide whether any fires. Another Lifecycle committing a Transition or an Override Event sets it off.
+Something outside the Transition Evaluator that retries a Lifecycle's System Events from its current State, letting the Evaluation Pipeline decide whether any fires. Two things set it off: another Lifecycle committing a Transition or an Override Event, and Spawn committing its pins and States.
 _Avoid_: scheduler, poller, self-firing transition
 
 **Spawn**:

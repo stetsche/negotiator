@@ -41,6 +41,7 @@ class StrictWiringConfigurationTest {
   private static final String TERMINAL_STATES_OVERRIDE =
       "{\"terminalStates\":[\"RESOURCE_MADE_AVAILABLE\"]}";
 
+  /** The parent States the seeded Resource definition gates on. */
   private static final String IN_PROGRESS_ONLY = "{\"parentStates\":[\"IN_PROGRESS\"]}";
 
   /** Matches Spring Boot's mapper, not Jackson's default. */
