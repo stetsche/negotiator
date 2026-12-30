@@ -27,7 +27,8 @@ public class NegotiationResourceLink {
   /**
    * The Definition Version Pin of this Resource's Lifecycle. Per link rather than per Negotiation,
    * because two Resources of one Negotiation may resolve to different Definition Families. Set
-   * once, when the Resource's Lifecycle starts. Null on an Unstarted Lifecycle.
+   * once, when the Resource's Lifecycle starts, through {@link #pin}. Null on an Unstarted
+   * Lifecycle.
    *
    * <p>A plain id rather than an association, so that read paths that load this entity cannot
    * traverse into the Lifecycle Definition graph.
@@ -38,6 +39,22 @@ public class NegotiationResourceLink {
   public NegotiationResourceLink(Negotiation negotiation, Resource resource, String currentState) {
     this.id = new NegotiationResourceLinkId(negotiation, resource);
     this.currentState = currentState;
+  }
+
+  /**
+   * Records the Definition Version Pin of this Resource's Lifecycle. A pin never changes, so a link
+   * that already carries one refuses another.
+   *
+   * @throws IllegalStateException if this link is already pinned
+   */
+  void pin(long definitionVersionId) {
+    if (this.lifecycleDefinitionId != null) {
+      throw new IllegalStateException(
+          "Resource %s of Negotiation %s is already pinned to Definition Version %d"
+              .formatted(
+                  getResource().getSourceId(), getNegotiation().getId(), lifecycleDefinitionId));
+    }
+    this.lifecycleDefinitionId = definitionVersionId;
   }
 
   public Negotiation getNegotiation() {

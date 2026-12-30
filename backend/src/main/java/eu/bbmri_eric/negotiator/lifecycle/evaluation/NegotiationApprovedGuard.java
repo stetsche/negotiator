@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
  * The parent Negotiation must be in one of the States its params name before any of its Resource
  * Lifecycles will move.
  *
+ * <p>The seeded Resource definition names only {@code IN_PROGRESS}, so a Resource is offered
+ * nothing unless its parent is in progress.
+ *
  * <p>It reads the parent's State from the evaluation context, so it needs no port and does no I/O.
  *
  * <p>One Wiring row per Resource-scope Definition Version applies it to every Transition, so a
