@@ -1,4 +1,4 @@
-package eu.bbmri_eric.negotiator.lifecycle.firing;
+package eu.bbmri_eric.negotiator.lifecycle;
 
 /**
  * Something asked a Resource Lifecycle to move before it started, because its link carries no
@@ -14,7 +14,7 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
  */
 public class UnstartedLifecycleException extends RuntimeException {
 
-  UnstartedLifecycleException(String message) {
+  public UnstartedLifecycleException(String message) {
     super(message);
   }
 }

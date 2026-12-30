@@ -10,8 +10,9 @@ import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementService;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionController;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionService;
 import eu.bbmri_eric.negotiator.info_submission.SubmittedInformationDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationController;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,16 +34,19 @@ public class ResourceWithStatusAssembler
   private final ResourceLifecycleService resourceLifecycleService;
   private final InformationRequirementService informationRequirementService;
   private final InformationSubmissionService informationSubmissionService;
+  private final LifecycleDescriptions lifecycleDescriptions;
   private static List<InformationRequirementDTO> requirementsCache = new ArrayList<>();
   private List<SubmittedInformationDTO> submittedInformationCache = new ArrayList<>();
 
   public ResourceWithStatusAssembler(
       ResourceLifecycleService resourceLifecycleService,
       InformationRequirementService informationRequirementService,
-      InformationSubmissionService informationSubmissionService) {
+      InformationSubmissionService informationSubmissionService,
+      LifecycleDescriptions lifecycleDescriptions) {
     this.resourceLifecycleService = resourceLifecycleService;
     this.informationRequirementService = informationRequirementService;
     this.informationSubmissionService = informationSubmissionService;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   @Override
@@ -63,7 +67,7 @@ public class ResourceWithStatusAssembler
     links.add(linkTo(ResourceController.class).withRel("resources"));
     addLifecycleLink(entity, links);
     addSubmissionLinks(entity, links);
-    addRequirementLinks(links, entity.getId());
+    addRequirementLinks(entity, links);
     return links;
   }
 
@@ -114,10 +118,18 @@ public class ResourceWithStatusAssembler
     }
   }
 
-  private void addRequirementLinks(List<Link> links, Long resourceId) {
+  /**
+   * A Requirement Hint for every requirement with no submission on file whose Event the caller
+   * would be offered once every requirement is met. It does not depend on the Event's own lifecycle
+   * link, which an unmet requirement can leave out.
+   */
+  private void addRequirementLinks(@NonNull ResourceWithStatusDTO entity, List<Link> links) {
     try {
+      Set<String> eventsOnceRequirementsAreMet =
+          resourceLifecycleService.getPossibleEventsIfRequirementsMet(
+              entity.getNegotiationId(), entity.getSourceId());
       for (InformationRequirementDTO dto : requirementsCache) {
-        addRequirementLink(links, resourceId, dto);
+        addRequirementLink(links, entity.getId(), dto, eventsOnceRequirementsAreMet);
       }
     } catch (Exception e) {
       log.error("Could not attach requirement links: " + e.getMessage());
@@ -125,15 +137,16 @@ public class ResourceWithStatusAssembler
   }
 
   private void addRequirementLink(
-      List<Link> links, Long resourceId, InformationRequirementDTO dto) {
+      List<Link> links,
+      Long resourceId,
+      InformationRequirementDTO dto,
+      Set<String> eventsOnceRequirementsAreMet) {
     if (submittedInformationCache.stream()
             .noneMatch(
                 i ->
                     i.getResourceId().equals(resourceId)
                         && i.getRequirementId().equals(dto.getId()))
-        && links.stream()
-            .anyMatch(
-                link -> link.getRel().toString().equals(dto.getForResourceEvent().toString()))) {
+        && eventsOnceRequirementsAreMet.contains(dto.getForResourceEvent())) {
       links.add(
           linkTo(methodOn(InformationRequirementController.class).findRequirementById(dto.getId()))
               .withRel("requirement-%s".formatted(dto.getId()))
@@ -147,23 +160,39 @@ public class ResourceWithStatusAssembler
       Set<String> events =
           resourceLifecycleService.getPossibleEvents(
               entity.getNegotiationId(), entity.getSourceId());
+      LifecycleDescriptions.PinnedVersion pinned =
+          lifecycleDescriptions.pinnedVersion(
+              LifecycleRef.resource(entity.getNegotiationId(), entity.getSourceId()));
       for (String event : events) {
-        addLifecycleEventLink(entity, NegotiationResourceEvent.valueOf(event), links);
+        addLifecycleEventLink(entity, pinned, event, links);
       }
     } catch (Exception e) {
       log.error("Could not attach lifecycle links: " + e.getMessage());
     }
   }
 
-  private static void addLifecycleEventLink(
-      @NonNull ResourceWithStatusDTO entity, NegotiationResourceEvent event, List<Link> links) {
+  /** The label comes from the Definition Version the link is pinned to, which offered the Event. */
+  private void addLifecycleEventLink(
+      @NonNull ResourceWithStatusDTO entity,
+      LifecycleDescriptions.PinnedVersion pinned,
+      String event,
+      List<Link> links) {
+    String label =
+        pinned
+            .event(event)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "The pinned Definition Version offered Event %s but declares none"
+                            .formatted(event)))
+            .label();
     links.add(
         linkTo(
                 methodOn(NegotiationController.class)
                     .sendEventForNegotiationResource(
                         entity.getNegotiationId(), entity.getSourceId(), event))
-            .withRel(event.toString())
+            .withRel(event)
             .withTitle("Next Lifecycle event")
-            .withName(event.getLabel()));
+            .withName(label));
   }
 }

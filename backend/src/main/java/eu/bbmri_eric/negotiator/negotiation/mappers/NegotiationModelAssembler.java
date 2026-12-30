@@ -9,10 +9,11 @@ import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementDTO;
 import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementService;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionController;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationController;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationFilterDTO;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationEvent;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleService;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,14 +34,17 @@ public class NegotiationModelAssembler
     implements RepresentationModelAssembler<NegotiationDTO, EntityModel<NegotiationDTO>> {
   private final InformationRequirementService requirementService;
   private final NegotiationLifecycleService negotiationLifecycleService;
+  private final LifecycleDescriptions lifecycleDescriptions;
   private final String frontendUrl;
 
   public NegotiationModelAssembler(
       InformationRequirementService requirementService,
       NegotiationLifecycleService negotiationLifecycleService,
+      LifecycleDescriptions lifecycleDescriptions,
       @Value("${negotiator.frontend-url:}") String frontendUrl) {
     this.requirementService = requirementService;
     this.negotiationLifecycleService = negotiationLifecycleService;
+    this.lifecycleDescriptions = lifecycleDescriptions;
     this.frontendUrl = frontendUrl;
   }
 
@@ -60,14 +64,24 @@ public class NegotiationModelAssembler
               .withRel("Requirement summary %s".formatted(requirement.getId()))
               .withTitle(requirement.getRequiredAccessForm().getName() + " summary"));
     }
-    for (String name : negotiationLifecycleService.getPossibleEvents(entity.getId())) {
-      NegotiationEvent event = NegotiationEvent.valueOf(name);
+    LifecycleDescriptions.PinnedVersion pinned =
+        lifecycleDescriptions.pinnedVersion(LifecycleRef.negotiation(entity.getId()));
+    for (String event : negotiationLifecycleService.getPossibleEvents(entity.getId())) {
+      String label =
+          pinned
+              .event(event)
+              .orElseThrow(
+                  () ->
+                      new IllegalStateException(
+                          "The pinned Definition Version offered Event %s but declares none"
+                              .formatted(event)))
+              .label();
       entityModel.add(
           WebMvcLinkBuilder.linkTo(
                   methodOn(NegotiationController.class).sendEvent(entity.getId(), event, null))
-              .withRel(event.toString())
+              .withRel(event)
               .withTitle("Next Lifecycle event")
-              .withName(event.getLabel()));
+              .withName(label));
     }
     if (entity.isPayloadUpdatable()) {
       entityModel.add(

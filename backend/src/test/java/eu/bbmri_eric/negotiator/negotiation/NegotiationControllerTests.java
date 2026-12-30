@@ -1612,7 +1612,10 @@ public class NegotiationControllerTests {
         .andExpect(status().isNotFound());
   }
 
-  /** Reading the body refuses an unknown Resource State name, before any update rule runs. */
+  /**
+   * An unknown Resource State name is refused against the listed links' Definition Version, before
+   * any update rule runs.
+   */
   @Test
   @WithMockNegotiatorUser(id = 109L, authorities = "ROLE_ADMIN")
   void addResources_unknownState_400() throws Exception {
