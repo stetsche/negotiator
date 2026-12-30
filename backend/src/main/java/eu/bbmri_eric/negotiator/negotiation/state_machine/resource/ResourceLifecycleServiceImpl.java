@@ -9,6 +9,7 @@ import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.TransitionDescri
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
+import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.LifecycleRefusals;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,14 +37,17 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   private final LifecycleEvents lifecycleEvents;
   private final LifecycleRefusals refusals;
   private final LifecycleDescriptions lifecycleDescriptions;
+  private final NegotiationRepository negotiationRepository;
 
   public ResourceLifecycleServiceImpl(
       LifecycleEvents lifecycleEvents,
       LifecycleRefusals refusals,
-      LifecycleDescriptions lifecycleDescriptions) {
+      LifecycleDescriptions lifecycleDescriptions,
+      NegotiationRepository negotiationRepository) {
     this.lifecycleEvents = lifecycleEvents;
     this.refusals = refusals;
     this.lifecycleDescriptions = lifecycleDescriptions;
+    this.negotiationRepository = negotiationRepository;
   }
 
   @Override
@@ -76,6 +80,7 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
   @Transactional
   public String sendEvent(String negotiationId, String resourceId, String event)
       throws WrongRequestException, EntityNotFoundException {
+    negotiationRepository.findAndLockById(negotiationId);
     LifecycleRef lifecycle = LifecycleRef.resource(negotiationId, resourceId);
     FiringOutcome outcome;
     try {

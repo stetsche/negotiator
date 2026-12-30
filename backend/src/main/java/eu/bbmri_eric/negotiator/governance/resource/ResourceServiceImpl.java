@@ -188,6 +188,7 @@ public class ResourceServiceImpl implements ResourceService {
   @Transactional
   public List<ResourceWithStatusDTO> updateResourcesInANegotiation(
       String negotiationId, UpdateResourcesDTO updateResourcesDTO) {
+    negotiationRepository.findAndLockById(negotiationId);
     Set<Resource> resourcesToUpdate = fetchResourcesFromDB(updateResourcesDTO.getResourceIds());
     refuseAnUnknownState(negotiationId, resourcesToUpdate, updateResourcesDTO.getState());
     Negotiation negotiation = fetchNegotiationFromDB(negotiationId);

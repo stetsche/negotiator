@@ -38,12 +38,19 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.ColumnTransformer;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.Type;
 import org.hibernate.annotations.UuidGenerator;
 
-/** A Core Entity representing a Negotiation between multiple parties about access to resources. */
+/**
+ * A Core Entity representing a Negotiation between multiple parties about access to resources.
+ *
+ * <p>A save writes only the changed columns. An edit takes no lock, so one that read the row before
+ * an Event moved the Negotiation must not write the old State back.
+ */
 @Entity
+@DynamicUpdate
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter

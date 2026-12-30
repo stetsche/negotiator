@@ -44,6 +44,9 @@ class EventFiringImpl implements EventFiring {
    * One transaction covers the read, the judgement and the commit. The commit writes through the
    * Negotiation the assembler loaded, so a shorter transaction would judge one snapshot and commit
    * to another.
+   *
+   * <p>It locks the Negotiation before it reads it, for a caller that did not. An unknown id locks
+   * nothing, and the assembler refuses it as not found.
    */
   @Override
   @Transactional
@@ -52,7 +55,7 @@ class EventFiringImpl implements EventFiring {
     return fire(lifecycle, event, caller, null);
   }
 
-  /** Transactional for the same reason as the overload without a Post. */
+  /** Transactional, and locks, for the same reasons as the overload without a Post. */
   @Override
   @Transactional
   public EvaluationOutcome fire(
@@ -63,6 +66,7 @@ class EventFiringImpl implements EventFiring {
     if (postId != null && lifecycle instanceof LifecycleRef.ResourceLifecycle) {
       throw new IllegalArgumentException("A Resource's state change carries no Post");
     }
+    negotiations.findAndLockById(lifecycle.negotiationId());
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
     EvaluationOutcome outcome = evaluator.evaluate(assembled.graph(), event, assembled.context());
     if (outcome instanceof EvaluationOutcome.Permitted permitted) {
@@ -99,13 +103,15 @@ class EventFiringImpl implements EventFiring {
    * Writes an Override: the same write and the same publication as {@link #commit}, with the
    * Evaluation Pipeline and the Actions left out. {@code MANDATORY}, so the state change is never
    * published outside a transaction, where Feedback, an after-commit listener, would drop it.
+   *
+   * <p>It locks the Negotiation before it reads it, as {@link #fire} does.
    */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void override(LifecycleRef.ResourceLifecycle lifecycle, String toState) {
     Negotiation negotiation =
         negotiations
-            .findById(lifecycle.negotiationId())
+            .findAndLockById(lifecycle.negotiationId())
             .orElseThrow(() -> new EntityNotFoundException(lifecycle.negotiationId()));
     String fromState = negotiation.getCurrentStateForResource(lifecycle.resourceId());
     write(lifecycle, negotiation, toState);

@@ -8,6 +8,7 @@ import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.DefinitionDescription;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.TransitionDescription;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
+import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.LifecycleRefusals;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,10 @@ class ResourceLifecycleDiagramTest {
   private final LifecycleDescriptions descriptions = mock(LifecycleDescriptions.class);
   private final ResourceLifecycleServiceImpl service =
       new ResourceLifecycleServiceImpl(
-          mock(LifecycleEvents.class), mock(LifecycleRefusals.class), descriptions);
+          mock(LifecycleEvents.class),
+          mock(LifecycleRefusals.class),
+          descriptions,
+          mock(NegotiationRepository.class));
 
   @Test
   @DisplayName("a Transition back to a State on the path ends there instead of recursing")

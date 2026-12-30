@@ -69,6 +69,11 @@ public interface NegotiationRepository
   /**
    * Loads the Negotiation and holds a write lock on its row until the transaction ends, so a second
    * caller doing the same waits and then reads what the first committed.
+   *
+   * <p>Whatever moves the Lifecycle of a Negotiation or of one of its Resources calls this before
+   * it reads anything of that Negotiation, so moves at one Negotiation take turns and each judges
+   * the latest State. The order matters: a Negotiation or link already loaded in the transaction is
+   * not read again, and keeps the State it had before the wait.
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT n FROM Negotiation n WHERE n.id = :id")

@@ -61,6 +61,7 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   @Transactional
   public String sendEvent(String negotiationId, String event)
       throws WrongRequestException, EntityNotFoundException {
+    negotiationRepository.findAndLockById(negotiationId);
     return fire(negotiationId, event, null);
   }
 
@@ -68,6 +69,7 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
   @Transactional
   public String sendEvent(String negotiationId, String event, String message)
       throws WrongRequestException, EntityNotFoundException {
+    negotiationRepository.findAndLockById(negotiationId);
     return fire(negotiationId, event, message);
   }
 
