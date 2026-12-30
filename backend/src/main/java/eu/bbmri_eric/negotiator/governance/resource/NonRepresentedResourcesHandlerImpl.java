@@ -6,6 +6,7 @@ import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import jakarta.transaction.Transactional;
+import java.util.List;
 import lombok.extern.apachecommons.CommonsLog;
 import org.springframework.stereotype.Component;
 
@@ -22,22 +23,36 @@ public class NonRepresentedResourcesHandlerImpl implements NonRepresentedResourc
     this.lifecycleReferences = lifecycleReferences;
   }
 
+  /**
+   * Locks each Negotiation before reading it, one after the other in the order of their ids. The
+   * States are checked again under the lock, because an Event or Override may have moved either one
+   * since the ids were read.
+   */
   @Override
   @Transactional
   public void updateResourceInOngoingNegotiations(Long resourceId, String sourceId) {
-    for (Negotiation negotiation :
-        negotiationRepository.findAllByCurrentState(WellKnownNegotiationStates.IN_PROGRESS)) {
-      String state;
-      try {
-        state = negotiation.getCurrentStateForResource(sourceId);
-      } catch (IllegalArgumentException e) {
-        continue;
-      }
-      if (WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE.equals(state)) {
-        negotiation.setStateForResource(
-            sourceId, WellKnownResourceStates.REPRESENTATIVE_CONTACTED, lifecycleReferences);
-        // TODO: add call for notifying the representative
-      }
+    List<String> negotiationIds =
+        negotiationRepository.findIdsByStateAndResourceState(
+            WellKnownNegotiationStates.IN_PROGRESS,
+            resourceId,
+            WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE);
+    for (String negotiationId : negotiationIds) {
+      negotiationRepository
+          .findAndLockById(negotiationId)
+          .filter(negotiation -> isStillUnreachable(negotiation, sourceId))
+          .ifPresent(negotiation -> markAsContacted(negotiation, sourceId));
     }
+  }
+
+  private static boolean isStillUnreachable(Negotiation negotiation, String sourceId) {
+    return WellKnownNegotiationStates.IN_PROGRESS.equals(negotiation.getCurrentState())
+        && WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE.equals(
+            negotiation.getCurrentStateForResource(sourceId));
+  }
+
+  private void markAsContacted(Negotiation negotiation, String sourceId) {
+    negotiation.setStateForResource(
+        sourceId, WellKnownResourceStates.REPRESENTATIVE_CONTACTED, lifecycleReferences);
+    // TODO: add call for notifying the representative
   }
 }

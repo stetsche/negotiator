@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.bbmri_eric.negotiator.common.configuration.security.oauth2.NegotiatorJwtAuthenticationToken;
 import eu.bbmri_eric.negotiator.common.exceptions.LifecycleConflictException;
+import eu.bbmri_eric.negotiator.governance.resource.NonRepresentedResourcesHandler;
 import eu.bbmri_eric.negotiator.governance.resource.ResourceService;
 import eu.bbmri_eric.negotiator.lifecycle.firing.EventFiring;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
@@ -42,7 +43,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Events and Overrides at one Negotiation take turns: the second one waits for the first to commit,
- * then judges the State the first one left.
+ * then judges the State the first one left. The handler that marks a Resource as contacted once it
+ * has its first representative takes a turn too.
  *
  * <p>Each test runs two requests in two threads. The first has done its work but holds its
  * transaction open until the second either waits for a database lock or has ended. So the second
@@ -74,6 +76,7 @@ class EventsTakeTurnsIntegrationTest {
   private static final String DECLINED = "DECLINED";
   private static final String ABANDONED = "ABANDONED";
 
+  private static final String UNREACHABLE = "REPRESENTATIVE_UNREACHABLE";
   private static final String CONTACTED = "REPRESENTATIVE_CONTACTED";
   private static final String CHECKING = "CHECKING_AVAILABILITY";
   private static final String AVAILABLE = "RESOURCE_AVAILABLE";
@@ -86,6 +89,7 @@ class EventsTakeTurnsIntegrationTest {
   @Autowired NegotiationLifecycleService negotiationLifecycle;
   @Autowired ResourceLifecycleService resourceLifecycle;
   @Autowired ResourceService resourceService;
+  @Autowired NonRepresentedResourcesHandler firstRepresentativeHandler;
   @Autowired NegotiationService negotiationService;
   @Autowired EventFiring firing;
   @Autowired JdbcTemplate jdbc;
@@ -284,6 +288,50 @@ class EventsTakeTurnsIntegrationTest {
     assertThat(resourceRecords(RESOURCE_ROW_ID)).containsExactly(UNAVAILABLE);
   }
 
+  @RepeatedTest(ROUNDS)
+  @DisplayName("a first representative during an Override does not overwrite the Override's State")
+  void aFirstRepresentativeDuringAnOverride_keepsTheOverriddenState() throws Exception {
+    putTheNegotiationIn(IN_PROGRESS, UNREACHABLE, CHECKING);
+
+    Outcomes outcomes =
+        race(asAdmin(this::overrideToUnavailable), asAdmin(this::theFirstRepresentativeArrives));
+
+    assertThat(outcomes.first()).isNull();
+    assertThat(outcomes.second()).isNull();
+    assertThat(resourceState(RESOURCE_ROW_ID)).isEqualTo(UNAVAILABLE);
+    assertThat(resourceRecords(RESOURCE_ROW_ID)).containsExactly(UNAVAILABLE);
+  }
+
+  @RepeatedTest(ROUNDS)
+  @DisplayName("a first representative during CONTACT adds no second Record of the same State")
+  void aFirstRepresentativeDuringContact_addsNoSecondRecord() throws Exception {
+    putTheNegotiationIn(IN_PROGRESS, UNREACHABLE, CHECKING);
+
+    Outcomes outcomes =
+        race(
+            asAdmin(() -> sendToResource("CONTACT")), asAdmin(this::theFirstRepresentativeArrives));
+
+    assertThat(outcomes.first()).isNull();
+    assertThat(outcomes.second()).isNull();
+    assertThat(resourceState(RESOURCE_ROW_ID)).isEqualTo(CONTACTED);
+    assertThat(resourceRecords(RESOURCE_ROW_ID)).containsExactly(CONTACTED);
+  }
+
+  @RepeatedTest(ROUNDS)
+  @DisplayName("a first representative during an abandon leaves the Resource as it was")
+  void aFirstRepresentativeDuringAnAbandon_leavesTheResource() throws Exception {
+    putTheNegotiationIn(IN_PROGRESS, UNREACHABLE, CHECKING);
+
+    Outcomes outcomes =
+        race(asAdmin(() -> send("ABANDON")), asAdmin(this::theFirstRepresentativeArrives));
+
+    assertThat(outcomes.first()).isNull();
+    assertThat(outcomes.second()).isNull();
+    assertThat(negotiationState()).isEqualTo(ABANDONED);
+    assertThat(resourceState(RESOURCE_ROW_ID)).isEqualTo(UNREACHABLE);
+    assertThat(resourceRecords(RESOURCE_ROW_ID)).isEmpty();
+  }
+
   // ---------------------------------------------------------------- The requests
 
   private String send(String event) {
@@ -297,6 +345,11 @@ class EventsTakeTurnsIntegrationTest {
   private Object overrideToUnavailable() {
     return resourceService.updateResourcesInANegotiation(
         NEGOTIATION, new UpdateResourcesDTO(List.of(RESOURCE_ROW_ID), UNAVAILABLE));
+  }
+
+  private Object theFirstRepresentativeArrives() {
+    firstRepresentativeHandler.updateResourceInOngoingNegotiations(RESOURCE_ROW_ID, RESOURCE);
+    return null;
   }
 
   private Object editThePayload() throws Exception {

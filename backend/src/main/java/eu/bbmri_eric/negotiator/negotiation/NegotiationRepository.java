@@ -18,7 +18,19 @@ public interface NegotiationRepository
 
   Optional<Negotiation> findDetailedById(String id);
 
-  List<Negotiation> findAllByCurrentState(String state);
+  /**
+   * The ids of the Negotiations in {@code negotiationState} whose link to this Resource is in
+   * {@code resourceState}. They are sorted, so two callers that lock them one after the other
+   * cannot deadlock, and they are only ids, because {@link #findAndLockById} would not read a
+   * Negotiation loaded here again.
+   */
+  @Query(
+      "SELECT n.id FROM Negotiation n JOIN n.resourcesLink rl "
+          + "WHERE n.currentState = :negotiationState "
+          + "AND rl.id.resource.id = :resourceId AND rl.currentState = :resourceState "
+          + "ORDER BY n.id")
+  List<String> findIdsByStateAndResourceState(
+      String negotiationState, Long resourceId, String resourceState);
 
   @Query(
       value =

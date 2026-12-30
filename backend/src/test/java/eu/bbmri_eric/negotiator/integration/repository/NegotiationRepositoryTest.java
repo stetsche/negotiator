@@ -575,6 +575,49 @@ public class NegotiationRepositoryTest {
             LocalDate.now().minusDays(9), LocalDate.now().plusDays(10), network.getId()));
   }
 
+  @Test
+  void findIdsByStateAndResourceState_matchesBothStatesAndSortsById() {
+    Resource otherResource =
+        resourceRepository.save(
+            Resource.builder()
+                .organization(organization)
+                .discoveryService(discoveryService)
+                .sourceId("collection:2")
+                .name("test")
+                .description("test")
+                .build());
+    List<String> expected = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      expected.add(saveNegotiation("IN_PROGRESS", resource, "REPRESENTATIVE_UNREACHABLE"));
+    }
+    saveNegotiation("ABANDONED", resource, "REPRESENTATIVE_UNREACHABLE");
+    saveNegotiation("IN_PROGRESS", resource, "REPRESENTATIVE_CONTACTED");
+    saveNegotiation("IN_PROGRESS", otherResource, "REPRESENTATIVE_UNREACHABLE");
+
+    List<String> found =
+        negotiationRepository.findIdsByStateAndResourceState(
+            "IN_PROGRESS", resource.getId(), "REPRESENTATIVE_UNREACHABLE");
+
+    assertEquals(expected.stream().sorted().toList(), found);
+  }
+
+  private String saveNegotiation(String state, Resource linked, String resourceState) {
+    Negotiation negotiation =
+        Negotiation.builder()
+            .lifecycleDefinitionId(SeededLifecycle.negotiationVersion(entityManager))
+            .resources(Set.of(linked))
+            .currentState(state)
+            .humanReadable("everything")
+            .discoveryService(discoveryService)
+            .publicPostsEnabled(false)
+            .payload(payload)
+            .build();
+    negotiation.setCreatedBy(person);
+    negotiation = negotiationRepository.save(negotiation);
+    setResourceState(negotiation, linked.getSourceId(), resourceState);
+    return negotiation.getId();
+  }
+
   private void saveNegotiation() {
     Set<Resource> resources = new HashSet<>();
     resources.add(resource);
