@@ -3,7 +3,6 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
-import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceEvents;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.TransitionEvaluator;
@@ -76,13 +75,12 @@ class EventFiringImpl implements EventFiring {
    * Read-only, so Hibernate does not flush a dirtied entity. The Transition Evaluator only reports
    * Actions, so the dry run runs none.
    *
-   * <p>An Unstarted Lifecycle or an unknown id does not mark an enclosing transaction
-   * rollback-only: a caller may answer either with an empty listing and carry on.
+   * <p>An exception leaving this method does not by itself mark an enclosing transaction
+   * rollback-only, though a transactional method called inside it still can. This only reads, so
+   * there is nothing to undo, and one broken Resource must not fail the listing of all the others.
    */
   @Override
-  @Transactional(
-      readOnly = true,
-      noRollbackFor = {UnstartedLifecycleException.class, EntityNotFoundException.class})
+  @Transactional(readOnly = true, noRollbackFor = RuntimeException.class)
   public Set<String> possibleEvents(LifecycleRef lifecycle, EvaluationContext.Caller caller) {
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
     return evaluator.possibleEvents(assembled.graph(), assembled.context());
@@ -90,9 +88,7 @@ class EventFiringImpl implements EventFiring {
 
   /** Read-only, and lenient on rollback, for the same reasons as {@link #possibleEvents}. */
   @Override
-  @Transactional(
-      readOnly = true,
-      noRollbackFor = {UnstartedLifecycleException.class, EntityNotFoundException.class})
+  @Transactional(readOnly = true, noRollbackFor = RuntimeException.class)
   public Set<String> possibleEventsIfRequirementsMet(
       LifecycleRef lifecycle, EvaluationContext.Caller caller) {
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);

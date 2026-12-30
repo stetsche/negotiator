@@ -25,6 +25,7 @@ import org.springframework.hateoas.Link;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @CommonsLog
@@ -71,7 +72,12 @@ public class ResourceWithStatusAssembler
     return links;
   }
 
+  /**
+   * One transaction covers the whole listing, so the Negotiation and its links are loaded once and
+   * not again for every question asked about every Resource.
+   */
   @Override
+  @Transactional(readOnly = true)
   public @NonNull CollectionModel<EntityModel<ResourceWithStatusDTO>> toCollectionModel(
       @NonNull Iterable<? extends ResourceWithStatusDTO> entities) {
     return RepresentationModelAssembler.super
@@ -79,6 +85,8 @@ public class ResourceWithStatusAssembler
         .add(WebMvcLinkBuilder.linkTo(ResourceController.class).withRel("resources"));
   }
 
+  /** Transactional itself, because its call to {@link #toCollectionModel} bypasses the proxy. */
+  @Transactional(readOnly = true)
   public @NonNull CollectionModel<EntityModel<ResourceWithStatusDTO>>
       toCollectionModelWithAdminLinks(
           @NonNull Iterable<? extends ResourceWithStatusDTO> entities, String negotiationId) {
