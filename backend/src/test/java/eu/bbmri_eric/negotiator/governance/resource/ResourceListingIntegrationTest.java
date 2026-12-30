@@ -89,7 +89,7 @@ class ResourceListingIntegrationTest {
   void listing_asAnAdmin_costsFewStatementsPerResource() throws Exception {
     assertThat(statementsForTheExtraResources())
         .as("SQL statements for %d more Resources", MANY - FEW)
-        .isLessThan(4L * (MANY - FEW));
+        .isLessThan(2L * (MANY - FEW));
   }
 
   @Test
@@ -98,7 +98,7 @@ class ResourceListingIntegrationTest {
   void listing_asARepresentative_costsFewStatementsPerResource() throws Exception {
     assertThat(statementsForTheExtraResources())
         .as("SQL statements for %d more Resources", MANY - FEW)
-        .isLessThan(8L * (MANY - FEW));
+        .isLessThan(6L * (MANY - FEW));
   }
 
   /**
