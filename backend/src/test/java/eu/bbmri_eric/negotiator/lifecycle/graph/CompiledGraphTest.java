@@ -52,10 +52,11 @@ class CompiledGraphTest {
         .build();
   }
 
-  /** A Transition with no Guards. */
+  /** A Transition with no Guards and no Actions. */
   private static CompiledTransition unguarded(
       String fromState, String event, String toState, Set<RequiredAuthority> requiredAuthority) {
-    return new CompiledTransition(fromState, event, toState, requiredAuthority, List.of());
+    return new CompiledTransition(
+        fromState, event, toState, requiredAuthority, List.of(), List.of());
   }
 
   @Test
@@ -305,6 +306,83 @@ class CompiledGraphTest {
 
     assertThat(graph.transition("IN_PROGRESS", "ABANDON")).isPresent();
     assertThat(graph.transition("PAUSED", "ABANDON")).isPresent();
+  }
+
+  /**
+   * A Negotiation can be paused and resumed, so its graph has a cycle, and {@code build()} must
+   * accept one.
+   */
+  @Test
+  @DisplayName("a graph whose Transitions form a cycle builds, and resolves both ways round")
+  void build_whenTheTransitionsFormACycle_isAccepted() {
+    CompiledGraph graph =
+        CompiledGraph.builder(VERSION_ID)
+            .initialState("SUBMITTED")
+            .state("IN_PROGRESS")
+            .transition(
+                unguarded(
+                    "SUBMITTED", "APPROVE", "IN_PROGRESS", Set.of(RequiredAuthority.IS_ADMIN)))
+            .transition(
+                unguarded(
+                    "IN_PROGRESS",
+                    "RETURN_FOR_RESUBMISSION",
+                    "SUBMITTED",
+                    Set.of(RequiredAuthority.IS_ADMIN)))
+            .build();
+
+    assertThat(graph.transition("SUBMITTED", "APPROVE"))
+        .contains(
+            unguarded("SUBMITTED", "APPROVE", "IN_PROGRESS", Set.of(RequiredAuthority.IS_ADMIN)));
+    assertThat(graph.transition("IN_PROGRESS", "RETURN_FOR_RESUBMISSION"))
+        .contains(
+            unguarded(
+                "IN_PROGRESS",
+                "RETURN_FOR_RESUBMISSION",
+                "SUBMITTED",
+                Set.of(RequiredAuthority.IS_ADMIN)));
+  }
+
+  /**
+   * A Legacy State stays declared so that historical rows still resolve, and both v1 graphs have
+   * one. A Negotiation still in it must get answers from {@code isTerminal} and {@code
+   * transitionsFrom}, so {@code build()} must not check reachability.
+   */
+  @Test
+  @DisplayName("a graph with a State no Transition reaches builds, and still declares the State")
+  void build_whenNoTransitionReachesAState_isAcceptedAndTheStateStaysDeclared() {
+    CompiledGraph graph =
+        CompiledGraph.builder(VERSION_ID)
+            .initialState("SUBMITTED")
+            .terminalState("ABANDONED")
+            .state("APPROVED")
+            .transition(
+                unguarded("SUBMITTED", "DECLINE", "ABANDONED", Set.of(RequiredAuthority.IS_ADMIN)))
+            .build();
+
+    assertThat(graph.states()).contains("APPROVED");
+    assertThat(graph.declaresState("APPROVED")).isTrue();
+    assertThat(graph.isTerminal("APPROVED")).isFalse();
+    assertThat(graph.transitionsFrom("APPROVED")).isEmpty();
+  }
+
+  /**
+   * A version being authored may have no terminal State yet. A Lifecycle needs an initial State to
+   * start, so {@code build()} requires exactly one, but it needs no terminal State to run.
+   */
+  @Test
+  @DisplayName("a graph that declares no terminal State builds, and calls no State finished")
+  void build_whenNoStateIsTerminal_isAccepted() {
+    CompiledGraph graph =
+        CompiledGraph.builder(VERSION_ID)
+            .initialState("DRAFT")
+            .state("SUBMITTED")
+            .transition(
+                unguarded("DRAFT", "SUBMIT", "SUBMITTED", Set.of(RequiredAuthority.IS_CREATOR)))
+            .build();
+
+    assertThat(graph.states()).containsExactlyInAnyOrder("DRAFT", "SUBMITTED");
+    assertThat(graph.isTerminal("DRAFT")).isFalse();
+    assertThat(graph.isTerminal("SUBMITTED")).isFalse();
   }
 
   @Test
