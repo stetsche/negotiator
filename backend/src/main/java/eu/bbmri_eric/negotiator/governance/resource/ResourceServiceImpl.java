@@ -96,7 +96,7 @@ public class ResourceServiceImpl implements ResourceService {
     this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
-  private static boolean isStateMachineInitialized(String state) {
+  private static boolean isAnOverride(String state) {
     return !WellKnownResourceStates.SUBMITTED.equals(state);
   }
 
@@ -206,7 +206,7 @@ public class ResourceServiceImpl implements ResourceService {
   private void setStatusForUpdatedResources(
       Negotiation negotiation, Set<Resource> resourcesToUpdate, String state) {
     verifyAuthForStatusUpdate(resourcesToUpdate);
-    if (isStateMachineInitialized(state)) {
+    if (isAnOverride(state)) {
       refuseAnOverrideOnAnUnpinnedLink(negotiation, resourcesToUpdate);
     }
     resourcesToUpdate.forEach(resource -> updateResourceStatus(negotiation, state, resource));
@@ -225,7 +225,7 @@ public class ResourceServiceImpl implements ResourceService {
       if (isPinned(negotiation, resource)) {
         negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
       }
-    } else if (isStateMachineInitialized(state)) {
+    } else if (isAnOverride(state)) {
       lifecycleEvents.override(
           new LifecycleRef.ResourceLifecycle(negotiation.getId(), resource.getSourceId()), state);
     }
