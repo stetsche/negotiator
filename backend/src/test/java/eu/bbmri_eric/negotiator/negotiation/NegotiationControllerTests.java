@@ -35,6 +35,7 @@ import eu.bbmri_eric.negotiator.governance.resource.ResourceRepository;
 import eu.bbmri_eric.negotiator.info_requirement.InformationRequirement;
 import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementRepository;
 import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationUpdateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
@@ -93,6 +94,7 @@ public class NegotiationControllerTests {
   private static final String ATTACHMENTS_LINK_TPL =
       "http://localhost/v3/negotiations/%s/attachments";
   @Autowired PersonRepository personRepository;
+  @Autowired LifecycleReferences lifecycleReferences;
   @Autowired ResourceRepository resourceRepository;
   @Autowired RequestRepository requestRepository;
   @Autowired DiscoveryServiceRepository discoveryServiceRepository;
@@ -1265,7 +1267,7 @@ public class NegotiationControllerTests {
         negotiationRepository.findById("negotiation-1").orElseThrow(TestAbortedException::new);
     negotiation.setResources(resources);
     for (Resource resource : resources) {
-      negotiation.setStateForResource(resource.getSourceId(), "SUBMITTED");
+      negotiation.setStateForResource(resource.getSourceId(), "SUBMITTED", lifecycleReferences);
     }
     negotiationRepository.save(negotiation);
     mockMvc
@@ -1570,7 +1572,7 @@ public class NegotiationControllerTests {
   void sendEvent_ResourceEventWhileNegotiationPaused_ConflictDomainStateConflict()
       throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").orElseThrow();
-    negotiation.setCurrentState("PAUSED");
+    negotiation.setCurrentState("PAUSED", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
     mockMvc
         .perform(
@@ -1680,7 +1682,9 @@ public class NegotiationControllerTests {
   void addResources_resourcesAlreadyPresent_noChange() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setStateForResource(
-        negotiation.getResources().iterator().next().getSourceId(), "REPRESENTATIVE_UNREACHABLE");
+        negotiation.getResources().iterator().next().getSourceId(),
+        "REPRESENTATIVE_UNREACHABLE",
+        lifecycleReferences);
     MvcResult result =
         mockMvc
             .perform(
@@ -1723,7 +1727,8 @@ public class NegotiationControllerTests {
   void addResources_newResource_leavesTheStateOfAResourceItDoesNotNameAlone() throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").get();
     Resource alreadyLinked = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(alreadyLinked.getSourceId(), "RESOURCE_MADE_AVAILABLE");
+    negotiation.setStateForResource(
+        alreadyLinked.getSourceId(), "RESOURCE_MADE_AVAILABLE", lifecycleReferences);
     Resource newResource =
         resourceRepository.findAll().stream()
             .filter(resource -> !negotiation.getResources().contains(resource))
@@ -1850,7 +1855,7 @@ public class NegotiationControllerTests {
   void addResources_draftStatus_userCanAddResources() throws Exception {
     // Get a negotiation created by TheResearcher and set it to DRAFT status
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_1_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
 
     // Get the initial count of resources
@@ -1920,7 +1925,7 @@ public class NegotiationControllerTests {
   void removeResource_draftStatus_multipleResources_userCanRemoveResource() throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -1948,7 +1953,7 @@ public class NegotiationControllerTests {
   void removeResource_draftStatus_multipleResources_adminCanRemoveResource() throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -1977,7 +1982,7 @@ public class NegotiationControllerTests {
       throws Exception {
     // negotiation-5 belongs to TheResearcher and has 2 resources (ids 5 and 7)
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiation.addCollaborator(personRepository.findById(110L).get());
     negotiationRepository.saveAndFlush(negotiation);
 
@@ -2005,7 +2010,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_nonEditor_throwsForbidden() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
 
     int initialResourceCount = negotiation.getResources().size();
@@ -2030,7 +2035,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_onlyOneResourceLeft_throwsBadRequest() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
     Long resourceIdToRemove = negotiation.getResources().iterator().next().getId();
     mockMvc.perform(
@@ -2051,7 +2056,7 @@ public class NegotiationControllerTests {
   @Transactional
   void removeResource_draftStatus_onlyOneResourceLeft_asAdmin_throwsBadRequest() throws Exception {
     Negotiation negotiation = negotiationRepository.findById(NEGOTIATION_5_ID).get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.saveAndFlush(negotiation);
     Long resourceIdToRemove = negotiation.getResources().iterator().next().getId();
     mockMvc.perform(
@@ -2194,7 +2199,7 @@ public class NegotiationControllerTests {
   @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   public void testDelete_ok_whenAdmin() throws Exception {
     Negotiation negotiation = negotiationRepository.findById("negotiation-1").get();
-    negotiation.setCurrentState("DRAFT");
+    negotiation.setCurrentState("DRAFT", lifecycleReferences);
     negotiationRepository.save(negotiation);
 
     mockMvc

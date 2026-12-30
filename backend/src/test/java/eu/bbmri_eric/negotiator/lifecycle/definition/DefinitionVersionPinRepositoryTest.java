@@ -72,6 +72,17 @@ class DefinitionVersionPinRepositoryTest {
   }
 
   /**
+   * Every Negotiation is pinned, drafts included, because the pin is taken at creation and the
+   * V40.7 migration pinned every Negotiation created before pins existed.
+   */
+  @Test
+  void save_negotiationWithoutAPin_isRefused() {
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () -> negotiations.saveAndFlush(negotiationPinnedTo(null)));
+  }
+
+  /**
    * The Resource pin is per link, so the test reads it through the link. It persists the link
    * through {@link EntityManager} because a link has no repository, and writes the pin with SQL
    * because the pin has no setter.
@@ -156,7 +167,8 @@ class DefinitionVersionPinRepositoryTest {
   /** The same, through a Resource's pin. */
   @Test
   void delete_aDefinitionPinnedByAResourceLink_isRefused() {
-    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(null));
+    Negotiation negotiation =
+        negotiations.saveAndFlush(negotiationPinnedTo(seededNegotiationVersion()));
     entityManager.persist(new NegotiationResourceLink(negotiation, resource, "SUBMITTED"));
     entityManager.flush();
     pinTheLink(negotiation, definition.getId());
@@ -167,6 +179,11 @@ class DefinitionVersionPinRepositoryTest {
           definitions.delete(definition);
           definitions.flush();
         });
+  }
+
+  private long seededNegotiationVersion() {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM lifecycle_definition WHERE family_key = 'default-negotiation'", Long.class);
   }
 
   private Negotiation negotiationPinnedTo(Long definitionId) {
